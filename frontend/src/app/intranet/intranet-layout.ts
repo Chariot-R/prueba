@@ -1,5 +1,6 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NotificacionesService } from '../core/notificaciones.service';
 import { SesionService } from '../core/sesion.service';
 
 interface ItemMenu {
@@ -30,7 +31,11 @@ interface ItemMenu {
           <nav class="menu">
             @for (item of menu(); track item.ruta) {
               <a [routerLink]="item.ruta" routerLinkActive="activo"
-                 [routerLinkActiveOptions]="{ exact: !!item.exacto }">{{ item.texto }}</a>
+                 [routerLinkActiveOptions]="{ exact: !!item.exacto }">{{ item.texto }}
+                @if (item.ruta === '/intranet/notificaciones' && avisos.noLeidas() > 0) {
+                  <span class="contador-menu" [attr.aria-label]="avisos.noLeidas() + ' sin leer'">{{ avisos.noLeidas() }}</span>
+                }
+              </a>
             }
           </nav>
         }
@@ -46,14 +51,20 @@ interface ItemMenu {
 })
 export class IntranetLayout {
   protected readonly sesion = inject(SesionService);
+  protected readonly avisos = inject(NotificacionesService);
   private readonly router = inject(Router);
   protected readonly menuAbierto = signal(false);
 
   private readonly items: ItemMenu[] = [
     { ruta: '/intranet/admin', texto: 'Dashboard', roles: ['ADMINISTRADOR'], exacto: true },
+    { ruta: '/intranet/notificaciones', texto: 'Notificaciones', roles: ['ADMINISTRADOR', 'VENTAS'] },
     { ruta: '/intranet/admin/usuarios', texto: 'Usuarios', roles: ['ADMINISTRADOR'] },
     { ruta: '/intranet/cotizaciones', texto: 'Cotizaciones', roles: ['ADMINISTRADOR', 'VENTAS'] },
-    { ruta: '/intranet/tecnico', texto: 'Mi panel', roles: ['TECNICO'] },
+    { ruta: '/intranet/servicios', texto: 'Servicios técnicos', roles: ['ADMINISTRADOR', 'VENTAS'] },
+    { ruta: '/intranet/compras', texto: 'Órdenes de compra', roles: ['ADMINISTRADOR', 'VENTAS'] },
+    { ruta: '/intranet/catalogo', texto: 'Catálogo', roles: ['ADMINISTRADOR', 'VENTAS'] },
+    { ruta: '/intranet/admin/tecnicos', texto: 'Técnicos', roles: ['ADMINISTRADOR'] },
+    { ruta: '/intranet/tecnico', texto: 'Mis órdenes', roles: ['TECNICO'] },
     { ruta: '/intranet/cambiar-password', texto: 'Cambiar contraseña', roles: ['ADMINISTRADOR', 'VENTAS', 'TECNICO'] },
   ];
 
@@ -70,6 +81,10 @@ export class IntranetLayout {
   });
 
   constructor() {
+    // Ventas y el administrador reciben notificaciones (el contador se actualiza cada 30 s)
+    const s = this.sesion.personal();
+    if (s && !s.debeCambiarPassword && (s.rol === 'VENTAS' || s.rol === 'ADMINISTRADOR')) this.avisos.iniciar();
+    inject(DestroyRef).onDestroy(() => this.avisos.detener());
     // En celulares, el menú se cierra al navegar
     this.router.events.subscribe((e) => {
       if (e instanceof NavigationEnd) this.menuAbierto.set(false);

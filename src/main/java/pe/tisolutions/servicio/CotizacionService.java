@@ -40,13 +40,19 @@ public class CotizacionService {
     private final EntityManager em;
     private final BigDecimal tasaIgv;
     private final UsuarioActual usuarioActual;
+    private final ComentarioCotizacionRepository comentarios;
+    private final OrdenCompraService compras;
+    private final NotificacionService avisos;
+    private final EstadoSolicitudService estadoSolicitud;
 
     public CotizacionService(CotizacionRepository cotizaciones, ClienteRepository clientes,
                              SolicitudRepository solicitudes, ProductoRepository productos,
                              UsuarioRepository usuarios, ServicioTecnicoRepository servicios,
                              EntityManager em,
                              @Value("${app.igv.tasa}") BigDecimal tasaIgv,
-                             UsuarioActual usuarioActual) {
+                             UsuarioActual usuarioActual, ComentarioCotizacionRepository comentarios,
+                             OrdenCompraService compras,
+                             NotificacionService avisos, EstadoSolicitudService estadoSolicitud) {
         this.cotizaciones = cotizaciones;
         this.clientes = clientes;
         this.solicitudes = solicitudes;
@@ -56,6 +62,10 @@ public class CotizacionService {
         this.em = em;
         this.tasaIgv = tasaIgv;
         this.usuarioActual = usuarioActual;
+        this.comentarios = comentarios;
+        this.compras = compras;
+        this.avisos = avisos;
+        this.estadoSolicitud = estadoSolicitud;
     }
 
     // =====================================================================
@@ -88,7 +98,7 @@ public class CotizacionService {
     public CotizacionResponse crear(CotizacionRequest req) {
         List<ErrorCampo> errores = new ArrayList<>();
         Cliente cliente = validarCliente(req.clienteId(), errores);
-        Solicitud solicitud = validarSolicitud(req.solicitudId(), req.clienteId(), errores);
+        Solicitud solicitud = validarSolicitud(req.solicitudId(), req.clienteId(), null, errores);
         Map<Integer, Producto> catalogo = cargarProductos(req.lineas());
         validarLineas(req.lineas(), catalogo, Map.of(), errores);
         if (!errores.isEmpty()) {
@@ -106,6 +116,7 @@ public class CotizacionService {
         recalcularTotales(c);
 
         cotizaciones.saveAndFlush(c);   // flush: si la BD rechaza algo, falla aquí y se hace rollback
+        estadoSolicitud.actualizar(solicitud);   // NUEVA -> EN_ATENCION
         return aRespuesta(c);
     }
 
@@ -128,7 +139,7 @@ public class CotizacionService {
 
         List<ErrorCampo> errores = new ArrayList<>();
         Cliente cliente = validarCliente(req.clienteId(), errores);
-        Solicitud solicitud = validarSolicitud(req.solicitudId(), req.clienteId(), errores);
+        Solicitud solicitud = validarSolicitud(req.solicitudId(), req.clienteId(), c.getCodigo(), errores);
         Map<Integer, Producto> catalogo = cargarProductos(req.lineas());
         validarLineas(req.lineas(), catalogo, actuales, errores);
         if (!errores.isEmpty()) {
@@ -139,11 +150,15 @@ public class CotizacionService {
         // edición simultánea de otro usuario se detecta y las dos no se mezclan.
         em.lock(c, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
 
+        Solicitud anterior = c.getSolicitud();
         aplicarCabecera(c, req, cliente, solicitud);
         sincronizarLineas(c, req.lineas(), catalogo);
         recalcularTotales(c);
 
         cotizaciones.saveAndFlush(c);
+        // Si se cambió de solicitud, la anterior vuelve a quedar libre (NUEVA)
+        if (anterior != null && anterior != solicitud) estadoSolicitud.actualizar(anterior);
+        estadoSolicitud.actualizar(solicitud);
         return aRespuesta(c);
     }
 
@@ -155,14 +170,18 @@ public class CotizacionService {
     public CotizacionResponse cambiarEstado(Integer id, CambioEstadoRequest req) {
         Cotizacion c = cargarConDetalles(id);
         verificarVersion(c, req.filaVersion());
+        transicionar(c, req.estado(), req.motivo());
+        return aRespuesta(c);
+    }
 
+    /** Aplica un cambio de estado con sus efectos (orden de visita, de instalación...). Lo usan Ventas y el cliente. */
+    private void transicionar(Cotizacion c, EstadoCotizacion destino, String motivoRecibido) {
         EstadoCotizacion actual = c.getEstado();
-        EstadoCotizacion destino = req.estado();
         if (!actual.puedeCambiarA(destino)) {
             throw new ReglaNegocioException("No se puede pasar una cotización de \"" + actual.getEtiqueta()
                     + "\" a \"" + destino.getEtiqueta() + "\".");
         }
-        String motivo = req.motivo() == null ? null : req.motivo().trim();
+        String motivo = motivoRecibido == null ? null : motivoRecibido.trim();
         if (destino.requiereMotivo() && (motivo == null || motivo.isEmpty())) {
             throw new ValidacionException(List.of(new ErrorCampo("motivo", "Indique el motivo")));
         }
@@ -172,18 +191,60 @@ public class CotizacionService {
             case EMITIDA -> emitir(c, ahora);
             case RECHAZADA, SIN_RESPUESTA -> c.setMotivoNoCierre(motivo);
             case ANULADA -> {
-                if (servicios.existsByCotizacionIdAndEstadoNot(c.getId(), "ANULADO")) {
+                // Una visita ya terminada no impide anular (caso garantía: se visitó, pero no se cobra nada)
+                if (servicios.existsByCotizacionIdAndEstadoNot(c.getId(), EstadoServicio.ANULADO)
+                        && !soloVisitasTerminadas(c)) {
                     throw new ReglaNegocioException("No se puede anular: la cotización tiene servicios técnicos "
                             + "programados. Anule primero los servicios.");
                 }
+                if (equiposSinDevolver(c) > 0) {
+                    throw new ReglaNegocioException("No se puede cerrar: hay equipos del cliente retirados que "
+                            + "todavía no se le devuelven. Registre primero la devolución.");
+                }
+                compras.anularDeCotizacion(c);   // sus órdenes de compra no recibidas se anulan
                 c.setMotivoAnulacion(motivo);
                 c.setFechaAnulacion(ahora);
             }
-            default -> { /* EN_NEGOCIACION, ACEPTADA: sin datos adicionales */ }
+            case REQUIERE_VISITA -> {
+                if (!c.getCliente().isActivo()) {
+                    throw new ReglaNegocioException("El cliente está archivado; reactívelo antes de pedir una visita.");
+                }
+                // Orden de visita: el motivo dice qué debe revisar o medir el técnico
+                servicios.save(new ServicioTecnico(c, TipoServicio.VISITA, motivo));
+            }
+            case ACEPTADA -> {
+                // TO-BE: "Registra la venta y genera orden de servicio"
+                if (!servicios.existsByCotizacionIdAndTipoAndEstadoIn(c.getId(), TipoServicio.INSTALACION,
+                        List.of(EstadoServicio.PENDIENTE, EstadoServicio.PROGRAMADO, EstadoServicio.EN_PROCESO))) {
+                    ServicioTecnico inst = new ServicioTecnico(c, TipoServicio.INSTALACION,
+                            "Instalación según cotización " + c.getCodigoCompleto());
+                    inst.sugerirDireccion(direccionDeLaVisita(c));
+                    servicios.save(inst);
+                }
+                // No hay almacén: recién ahora se compra al proveedor (una orden de compra por proveedor)
+                compras.generar(c);
+            }
+            default -> { /* EN_NEGOCIACION: sin datos adicionales */ }
         }
         c.setEstado(destino);
         cotizaciones.saveAndFlush(c);
-        return aRespuesta(c);
+        // La solicitud avanza con la cotización: cotizada, atendida (aceptada) o cerrada (rechazada / anulada)
+        estadoSolicitud.actualizar(c.getSolicitud());
+    }
+
+    /** Todos sus servicios (no anulados) son visitas técnicas ya terminadas: no hay trabajo pendiente ni instalación. */
+    private boolean soloVisitasTerminadas(Cotizacion c) {
+        List<EstadoServicio> vivos = List.of(EstadoServicio.PENDIENTE, EstadoServicio.PROGRAMADO,
+                EstadoServicio.EN_PROCESO, EstadoServicio.FINALIZADO);
+        return !servicios.existsByCotizacionIdAndTipoAndEstadoIn(c.getId(), TipoServicio.INSTALACION, vivos)
+                && !servicios.existsByCotizacionIdAndTipoAndEstadoIn(c.getId(), TipoServicio.VISITA, vivos.subList(0, 3));
+    }
+
+    /** Equipos retirados en los servicios de esta cotización que aún no vuelven al cliente. */
+    private long equiposSinDevolver(Cotizacion c) {
+        return em.createQuery("select count(a) from ActaEquipo a where a.servicio.cotizacion.id = :id "
+                        + "and a.estado <> pe.tisolutions.dominio.EstadoActa.DEVUELTO", Long.class)
+                .setParameter("id", c.getId()).getSingleResult();
     }
 
     private void emitir(Cotizacion c, LocalDateTime ahora) {
@@ -198,12 +259,6 @@ public class CotizacionService {
         }
         c.setFechaEmision(ahora);
 
-        // La solicitud de origen pasa a "cotizada" en la MISMA transacción
-        Solicitud s = c.getSolicitud();
-        if (s != null && (s.getEstado() == EstadoSolicitud.NUEVA || s.getEstado() == EstadoSolicitud.EN_ATENCION)) {
-            s.setEstado(EstadoSolicitud.COTIZADA);
-        }
-
         // Si es una nueva versión, la versión anterior queda reemplazada
         Cotizacion origen = c.getCotizacionOrigen();
         if (origen != null) {
@@ -213,6 +268,186 @@ public class CotizacionService {
             }
             origen.setEstado(EstadoCotizacion.REEMPLAZADA);
         }
+    }
+
+    /** Dirección de la última visita terminada (en esta cotización o en sus versiones anteriores), para no volver a pedirla. */
+    private String direccionDeLaVisita(Cotizacion c) {
+        for (Cotizacion x = c; x != null; x = x.getCotizacionOrigen()) {
+            String dir = servicios.findByCotizacionIdAndTipoAndEstadoIn(x.getId(), TipoServicio.VISITA, List.of(EstadoServicio.FINALIZADO))
+                    .stream().map(ServicioTecnico::getDireccion).filter(d -> d != null && !d.isBlank())
+                    .reduce((p, q) -> q).orElse(null);
+            if (dir != null) return dir;
+        }
+        return null;
+    }
+
+    // =====================================================================
+    //  RESPUESTA DEL CLIENTE Y CONVERSACIÓN CON VENTAS
+    // =====================================================================
+
+    /** Estados en los que el cliente todavía puede decidir sobre la cotización. */
+    public static boolean esperaRespuesta(EstadoCotizacion e) {
+        return e == EstadoCotizacion.EMITIDA || e == EstadoCotizacion.EN_NEGOCIACION
+                || e == EstadoCotizacion.SIN_RESPUESTA;
+    }
+
+    /** Estados en los que se puede seguir conversando (también a la espera de la visita y después de aceptar). */
+    public static boolean admiteComentarios(EstadoCotizacion e) {
+        return esperaRespuesta(e) || e == EstadoCotizacion.ACEPTADA || e == EstadoCotizacion.REQUIERE_VISITA;
+    }
+
+    /** Visitas de la cotización que siguen activas (pendientes o programadas). */
+    public static final List<EstadoServicio> VISITA_ACTIVA = List.of(EstadoServicio.PENDIENTE, EstadoServicio.PROGRAMADO);
+
+    /**
+     * El cliente acepta, rechaza o comenta (pide cambios) una cotización suya.
+     * Aceptar genera la orden de instalación igual que cuando lo registra Ventas.
+     */
+    @Transactional
+    public void responderComoCliente(Integer cotizacionId, Integer clienteId, String nombreCliente,
+                                     AccionCliente accion, String mensajeRecibido) {
+        Cotizacion c = cotizaciones.buscarConDetalles(cotizacionId)
+                .filter(k -> k.getCliente().getId().equals(clienteId))
+                .orElseThrow(() -> new RecursoNoEncontradoException("La cotización no existe."));
+        if (accion == null) {
+            throw new ValidacionException(List.of(new ErrorCampo("accion", "Indica qué deseas hacer")));
+        }
+        String mensaje = mensajeRecibido == null ? "" : mensajeRecibido.trim();
+        if (mensaje.length() > 500) {
+            throw new ValidacionException(List.of(new ErrorCampo("mensaje", "Máximo 500 caracteres")));
+        }
+        EstadoCotizacion e = c.getEstado();
+
+        switch (accion) {
+            case ACEPTAR -> {
+                exigirRespuestaPendiente(c);
+                if (c.getFechaVencimiento() != null && c.getFechaVencimiento().isBefore(LocalDateTime.now())) {
+                    throw new ReglaNegocioException("Esta cotización venció el "
+                            + c.getFechaVencimiento().toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                            + ". Envíanos un comentario para que te enviemos una versión actualizada.");
+                }
+                // La fecha del trabajo se acuerda luego por teléfono: aceptar es un solo clic
+                transicionar(c, EstadoCotizacion.ACEPTADA, null);
+                comentarios.save(ComentarioCotizacion.delCliente(c, nombreCliente,
+                        mensaje.isEmpty() ? "Acepto la cotización." : mensaje, EstadoCotizacion.ACEPTADA));
+                String ocs = compras.listar(null, c.getId()).stream().filter(o -> !"ANULADA".equals(o.estado()))
+                        .map(o -> o.codigo()).collect(Collectors.joining(", "));
+                avisos.avisar(NotificacionService.ACEPTADA, cliente(c) + " aceptó la cotización " + c.getCodigoCompleto(),
+                        (mensaje.isEmpty() ? "" : "“" + mensaje + "” ")
+                                + (ocs.isEmpty() ? "Programar la instalación." : "Órdenes de compra generadas: " + ocs + "."),
+                        NotificacionService.aCotizacion(c.getId()));
+            }
+            case RECHAZAR -> {
+                exigirRespuestaPendiente(c);
+                if (mensaje.length() < 5) {
+                    throw new ValidacionException(List.of(new ErrorCampo("mensaje",
+                            "Cuéntanos brevemente por qué la rechazas (al menos 5 caracteres).")));
+                }
+                String motivo = "Rechazada por el cliente: " + mensaje;
+                transicionar(c, EstadoCotizacion.RECHAZADA, motivo.length() > 300 ? motivo.substring(0, 300) : motivo);
+                comentarios.save(ComentarioCotizacion.delCliente(c, nombreCliente, mensaje, EstadoCotizacion.RECHAZADA));
+                avisos.avisar(NotificacionService.RECHAZADA, cliente(c) + " rechazó la cotización " + c.getCodigoCompleto(),
+                        "Motivo: " + mensaje, NotificacionService.aCotizacion(c.getId()));
+            }
+            case COMENTAR -> {
+                if (!admiteComentarios(e)) {
+                    throw new ReglaNegocioException("Esta cotización ya está " + e.getEtiqueta().toLowerCase()
+                            + " y no admite comentarios.");
+                }
+                if (mensaje.length() < 5) {
+                    throw new ValidacionException(List.of(new ErrorCampo("mensaje",
+                            "Escribe tu comentario (al menos 5 caracteres).")));
+                }
+                EstadoCotizacion accionRegistrada = null;
+                if (e == EstadoCotizacion.EMITIDA || e == EstadoCotizacion.SIN_RESPUESTA) {
+                    transicionar(c, EstadoCotizacion.EN_NEGOCIACION, null);   // el cliente pide cambios
+                    accionRegistrada = EstadoCotizacion.EN_NEGOCIACION;
+                }
+                comentarios.save(ComentarioCotizacion.delCliente(c, nombreCliente, mensaje, accionRegistrada));
+                avisos.avisar(NotificacionService.COMENTARIO, cliente(c)
+                                + (accionRegistrada != null ? " pide cambios en " : " comentó en ") + c.getCodigoCompleto(),
+                        mensaje, NotificacionService.aCotizacion(c.getId()));
+            }
+        }
+        comentarios.flush();
+    }
+
+    private static String cliente(Cotizacion c) {
+        return c.getCliente().getNombreRazonSocial();
+    }
+
+    private static void exigirRespuestaPendiente(Cotizacion c) {
+        if (c.getEstado() == EstadoCotizacion.REQUIERE_VISITA) {
+            throw new ReglaNegocioException("Todavía falta la visita técnica: después recibirás la cotización "
+                    + "para aceptarla o rechazarla.");
+        }
+        if (!esperaRespuesta(c.getEstado())) {
+            throw new ReglaNegocioException("Esta cotización ya está " + c.getEstado().getEtiqueta().toLowerCase()
+                    + "; ya no se puede aceptar ni rechazar.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<PortalDtos.ComentarioDto> conversacion(Integer cotizacionId) {
+        Cotizacion c = cotizaciones.findById(cotizacionId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La cotización no existe."));
+        return conversacionDe(c.getCodigo());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PortalDtos.ComentarioDto> conversacionDe(String codigo) {
+        return comentarios.deCodigo(codigo).stream().map(m -> new PortalDtos.ComentarioDto(
+                m.getFecha(), m.getAutorTipo(), m.getAutorNombre(), m.getMensaje(),
+                m.getAccion() == null ? null : m.getAccion().name(),
+                m.getCotizacion().getCodigoCompleto())).toList();
+    }
+
+    /** Ventas o el administrador responden al cliente en la conversación de la cotización. */
+    @Transactional
+    public List<PortalDtos.ComentarioDto> comentarDesdeIntranet(Integer cotizacionId, String mensajeRecibido) {
+        Cotizacion c = cotizaciones.findById(cotizacionId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La cotización no existe."));
+        if (!admiteComentarios(c.getEstado())) {
+            throw new ReglaNegocioException("Solo se puede escribir al cliente en cotizaciones que él ya ve "
+                    + "(a la espera de visita, emitidas, en negociación, sin respuesta o aceptadas).");
+        }
+        String mensaje = mensajeRecibido == null ? "" : mensajeRecibido.trim();
+        if (mensaje.isEmpty() || mensaje.length() > 500) {
+            throw new ValidacionException(List.of(new ErrorCampo("mensaje", "Escriba un mensaje (máximo 500 caracteres)")));
+        }
+        Integer idUsuario = usuarioActual.idPersonal();
+        comentarios.saveAndFlush(ComentarioCotizacion.delPersonal(c, usuarios.getReferenceById(idUsuario),
+                usuarioActual.cuenta().getNombre(), mensaje));
+        return conversacionDe(c.getCodigo());
+    }
+
+    // =====================================================================
+    //  CADENA DE DOCUMENTOS (S-001 > C-00001 > OS-004 · OC-001 · AR-001)
+    // =====================================================================
+
+    /** Todo lo relacionado con la cotización, incluidas sus otras versiones (mismo código C). */
+    @Transactional(readOnly = true)
+    public CadenaDto cadena(Integer id) {
+        Cotizacion c = cotizaciones.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La cotización no existe."));
+        List<Cotizacion> versiones = cotizaciones.findByCodigoOrderByNumeroVersionAsc(c.getCodigo());
+        Solicitud s = c.getSolicitud();
+        CadenaDto.Eslabon solicitud = s == null ? null : new CadenaDto.Eslabon(s.getId(), s.getCodigo(),
+                s.getCategoria().getEtiqueta() + ": " + Objects.toString(s.getDescripcion(), ""), s.getEstado().name(),
+                s.getEstado() == EstadoSolicitud.CERRADA);
+        List<CadenaDto.Eslabon> cots = versiones.stream().map(v -> new CadenaDto.Eslabon(v.getId(), v.getCodigoCompleto(),
+                v.getEstado().getEtiqueta(), v.getEstado().name(), CERRADAS.contains(v.getEstado()))).toList();
+        List<ServicioTecnico> servs = servicios.deCotizaciones(versiones.stream().map(Cotizacion::getId).toList());
+        List<CadenaDto.Eslabon> os = servs.stream().map(x -> new CadenaDto.Eslabon(x.getId(),
+                NotificacionService.codigoOrden(x.getId()), x.getEtiqueta() + " · " + x.getEstado().getEtiqueta(),
+                x.getEstado().name(), x.getEstado() == EstadoServicio.ANULADO)).toList();
+        List<CadenaDto.Eslabon> oc = versiones.stream().flatMap(v -> compras.listar(null, v.getId()).stream())
+                .map(o -> new CadenaDto.Eslabon(o.id(), o.codigo(), o.proveedor() + " · " + o.estadoEtiqueta(), o.estado(),
+                        "ANULADA".equals(o.estado()))).toList();
+        List<CadenaDto.Eslabon> ar = servs.stream().flatMap(x -> x.getActas().stream())
+                .map(a -> new CadenaDto.Eslabon(a.getId(), a.getCodigo(), a.getDescripcion() + " · " + a.getEstado().getEtiqueta(),
+                        a.getEstado().name(), false)).toList();
+        return new CadenaDto(solicitud, cots, os, oc, ar);
     }
 
     // =====================================================================
@@ -265,8 +500,10 @@ public class CotizacionService {
         if (servicios.existsByCotizacionId(id)) {
             throw new ReglaNegocioException("No se puede eliminar: la cotización tiene servicios técnicos asociados.");
         }
+        Solicitud s = c.getSolicitud();
         cotizaciones.delete(c);   // las líneas se eliminan en cascada
         cotizaciones.flush();
+        estadoSolicitud.actualizar(s);   // sin cotización vuelve a NUEVA y se puede cotizar de nuevo
     }
 
     // =====================================================================
@@ -289,7 +526,27 @@ public class CotizacionService {
         return cliente.get();
     }
 
-    private Solicitud validarSolicitud(Integer solicitudId, Integer clienteId, List<ErrorCampo> errores) {
+    /** Cotizaciones que ya terminaron sin venta (o fueron reemplazadas por otra versión). */
+    public static final Set<EstadoCotizacion> CERRADAS =
+            EnumSet.of(EstadoCotizacion.RECHAZADA, EstadoCotizacion.ANULADA, EstadoCotizacion.REEMPLAZADA);
+
+    /**
+     * Una solicitud tiene UNA sola cotización en curso. Si ya tiene otra (en borrador, a la espera de
+     * la visita, emitida, en negociación o aceptada), no se crea una segunda: los cambios se hacen con
+     * "Nueva versión" de esa misma cotización. Solo si la anterior fue rechazada o anulada se puede
+     * cotizar de nuevo. Así el cliente nunca ve dos cotizaciones distintas para el mismo trabajo.
+     *
+     * @param codigoPropio código de la cotización que se está editando (null si es nueva)
+     */
+    public Optional<Cotizacion> cotizacionEnCurso(Integer solicitudId, String codigoPropio) {
+        return cotizaciones.findBySolicitudIdOrderByFechaAscIdAsc(solicitudId).stream()
+                .filter(k -> !CERRADAS.contains(k.getEstado()))
+                .filter(k -> !k.getCodigo().equals(codigoPropio))
+                .findFirst();
+    }
+
+    private Solicitud validarSolicitud(Integer solicitudId, Integer clienteId, String codigoPropio,
+                                       List<ErrorCampo> errores) {
         if (solicitudId == null) {
             return null;                                   // la solicitud es opcional
         }
@@ -301,16 +558,27 @@ public class CotizacionService {
         if (!s.get().getCliente().getId().equals(clienteId)) {
             errores.add(new ErrorCampo("solicitudId", "La solicitud pertenece a otro cliente"));
         }
-        if (s.get().getEstado() == EstadoSolicitud.CERRADA) {
-            errores.add(new ErrorCampo("solicitudId", "La solicitud está cerrada"));
+        boolean propia = codigoPropio != null && cotizaciones.findBySolicitudIdOrderByFechaAscIdAsc(solicitudId).stream()
+                .anyMatch(k -> k.getCodigo().equals(codigoPropio));
+        if (!propia && s.get().getEstado() == EstadoSolicitud.CERRADA) {
+            errores.add(new ErrorCampo("solicitudId", "La solicitud " + s.get().getCodigo()
+                    + " está cerrada (trabajo terminado, o cotización rechazada o anulada)"));
+        } else if (!propia && s.get().getEstado() == EstadoSolicitud.ATENDIDA) {
+            errores.add(new ErrorCampo("solicitudId", "La solicitud " + s.get().getCodigo()
+                    + " ya fue atendida: el cliente aceptó su cotización"));
         }
+        cotizacionEnCurso(solicitudId, codigoPropio).ifPresent(otra -> errores.add(new ErrorCampo("solicitudId",
+                "La solicitud " + s.get().getCodigo() + " ya tiene la cotización " + otra.getCodigoCompleto() + " ("
+                        + otra.getEstado().getEtiqueta().toLowerCase() + "). Para cambiarla use \"Nueva versión\" "
+                        + "en esa cotización.")));
         return s.get();
     }
 
     private void validarLineas(List<LineaRequest> lineas, Map<Integer, Producto> catalogo,
                                Map<Integer, DetalleCotizacion> actuales, List<ErrorCampo> errores) {
+        // Un borrador puede no tener líneas todavía (por ejemplo, mientras se espera la visita técnica);
+        // lo que no se puede es emitirlo así (se valida al emitir).
         if (lineas == null || lineas.isEmpty()) {
-            errores.add(new ErrorCampo("lineas", "Agregue al menos una línea a la cotización"));
             return;
         }
         Set<Integer> idsVistos = new HashSet<>();
@@ -533,7 +801,7 @@ public class CotizacionService {
                 e.name(), e.getEtiqueta(),
                 c.getCliente().getId(), c.getCliente().getNombreRazonSocial(), c.getCliente().getDocumento(),
                 s == null ? null : s.getId(),
-                s == null ? null : "S-" + String.format("%03d", s.getId()) + " · " + Objects.toString(s.getDescripcion(), ""),
+                s == null ? null : s.getCodigo() + " · " + s.getCategoria().getEtiqueta() + " · " + Objects.toString(s.getDescripcion(), ""),
                 c.getUsuario().getNombre(),
                 c.getFecha(), c.getFechaEmision(), c.getFechaVencimiento(), c.getDiasValidez(),
                 c.getMargenAplicado(), c.getTasaIgv(), c.getSubtotal(), c.getIgv(), c.getMontoTotal(),

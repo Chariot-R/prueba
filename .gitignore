@@ -20,3 +20,7 @@ Thumbs.db
 # Configuración local con contraseñas (nunca subir)
 application-local.properties
 .env
+
+# Archivos locales de prueba (cuentas y notas personales)
+*.local.md
+*.local.sql

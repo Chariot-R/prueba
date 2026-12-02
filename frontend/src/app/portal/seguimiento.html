@@ -1,0 +1,265 @@
+<header class="barra-cliente">
+  <a class="marca" routerLink="/mi-cuenta"><span class="marca-icono">TI</span> TI SOLUTIONS</a>
+  @if (sesion.cliente(); as s) {
+    <div class="usuario">
+      <span class="inicial">{{ s.nombre.charAt(0).toUpperCase() }}</span>
+      <div><strong>{{ s.nombre }}</strong><small>{{ s.rolEtiqueta }}</small></div>
+      <button type="button" (click)="salir()">Cerrar sesión</button>
+    </div>
+  }
+</header>
+
+<main class="pagina-cliente">
+  <div class="migas no-imprimir"><a routerLink="/mi-cuenta">Mi cuenta</a> / Seguimiento</div>
+
+  @if (datos(); as d) {
+    <div class="cabecera-seguimiento">
+      <div>
+        <h1>{{ d.titulo }}</h1>
+        <p class="sub-cliente">
+          @if (d.solicitudId) { Solicitud {{ d.solicitudCodigo }} · {{ d.categoria }} · registrada el {{ d.fecha | fecha }} }
+          @else { Cotización enviada el {{ d.fecha | fecha }} }
+        </p>
+      </div>
+      <button class="btn no-imprimir" type="button" (click)="imprimir()">Imprimir</button>
+    </div>
+
+    @if (aviso()) {
+      <div class="alerta alerta-ok" role="status">{{ aviso() }}</div>
+    }
+    @if (error()) {
+      <div class="alerta alerta-error" role="alert">{{ error() }}</div>
+    }
+
+    <section class="tarjeta estado-actual">
+      <div>
+        <small>En qué va tu trabajo</small>
+        <span [class]="claseEtapa(d.etapa)">{{ d.etapa }}</span>
+      </div>
+      @if (d.siguientePaso) {
+        <p>{{ d.siguientePaso }}</p>
+      }
+    </section>
+
+    <div class="rejilla-seguimiento">
+      <div>
+        <!-- ======================= Cotizaciones ======================= -->
+        @for (c of d.cotizaciones; track c.id) {
+          <section class="tarjeta" [class.tarjeta-pendiente]="c.puedeResponder && !c.vencida">
+            <h2>
+              <span>Cotización {{ c.codigo }} <span [class]="c.estado | claseEstado">{{ c.estadoEtiqueta }}</span></span>
+              <span class="nota">Precios con IGV incluido</span>
+            </h2>
+            <div class="datos datos-3">
+              <div class="dato"><small>Enviada</small>{{ c.fechaEmision | fecha }}</div>
+              <div class="dato"><small>Válida hasta</small>{{ c.vence | fecha }} @if (c.vencida && c.puedeResponder) { <span class="texto-peligro">(vencida)</span> }</div>
+              <div class="dato"><small>Asesor</small>{{ c.asesor }}</div>
+            </div>
+
+            <div class="tabla-envoltura">
+              <table class="tabla-cliente">
+                <thead>
+                  <tr><th>#</th><th>Descripción</th><th>Unidad</th><th class="num">Cantidad</th><th class="num">P. unitario</th><th class="num">Importe</th></tr>
+                </thead>
+                <tbody>
+                  @for (l of c.lineas; track l.nro) {
+                    <tr>
+                      <td>{{ l.nro }}</td>
+                      <td>{{ l.descripcion }}<div class="meta-linea">{{ l.tipo }}</div></td>
+                      <td>{{ l.unidad }}</td>
+                      <td class="num">{{ l.cantidad | numero }}</td>
+                      <td class="num">{{ l.precioUnitario | soles }}</td>
+                      <td class="num"><strong>{{ l.importe | soles }}</strong></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="totales">
+              <div><span>Valor de venta</span><span>{{ c.subtotal | soles }}</span></div>
+              <div><span>IGV</span><span>{{ c.igv | soles }}</span></div>
+              <div class="total"><span>Total</span><span>{{ c.total | soles }}</span></div>
+            </div>
+            @if (c.observaciones) {
+              <p class="observacion"><strong>Observaciones:</strong> {{ c.observaciones }}</p>
+            }
+
+            <!-- Decisión del cliente -->
+            @if (c.puedeResponder) {
+              <div class="respuesta no-imprimir">
+                <h3>¿Qué deseas hacer con esta cotización?</h3>
+                @if (c.vencida) {
+                  <div class="alerta alerta-aviso">
+                    Esta cotización ya venció, por eso no se puede aceptar. Escríbenos un comentario abajo y te enviaremos una versión actualizada.
+                  </div>
+                } @else if (decision()?.cotizacionId !== c.id) {
+                  <div class="botones-respuesta">
+                    <button class="btn btn-primario" type="button" [disabled]="ocupado()" (click)="abrirDecision(c, 'ACEPTAR')">Aceptar cotización</button>
+                    <button class="btn btn-peligro" type="button" [disabled]="ocupado()" (click)="abrirDecision(c, 'RECHAZAR')">Rechazar</button>
+                  </div>
+                  <p class="ayuda">Si quieres cambiar algo (cantidades, materiales o precio), escríbenos en la conversación de abajo.</p>
+                }
+                @if (decision()?.cotizacionId === c.id) {
+                  <ng-container *ngTemplateOutlet="panelDecision; context: { $implicit: c }" />
+                }
+              </div>
+            }
+
+            <!-- Conversación con Ventas -->
+            <div class="conversacion">
+              <h3>Conversación con tu asesor</h3>
+              @for (m of c.comentarios; track $index) {
+                <div class="mensaje" [class.mensaje-cliente]="m.autorTipo === 'CLIENTE'">
+                  <div class="mensaje-cabecera">
+                    <strong>{{ m.autorTipo === 'CLIENTE' ? 'Tú' : m.autor + ' (TI Solutions)' }}</strong>
+                    <span>{{ m.fecha | fechaHora }}</span>
+                    @if (m.accion) { <span [class]="m.accion | claseEstado">{{ textoAccion(m.accion) }}</span> }
+                  </div>
+                  <p>{{ m.mensaje }}</p>
+                </div>
+              } @empty {
+                <p class="ayuda">Todavía no hay mensajes. Si tienes dudas o quieres cambios, escríbenos aquí.</p>
+              }
+              @if (c.puedeComentar) {
+                <div class="campo no-imprimir nuevo-mensaje">
+                  <label [for]="'msg' + c.id">Escribe un comentario o pide cambios</label>
+                  <textarea [id]="'msg' + c.id" rows="3" maxlength="500" [ngModel]="textoComentario(c.id)"
+                            (ngModelChange)="cambiarComentario(c.id, $event)" [class.invalido]="errorComentario()[c.id]"
+                            placeholder="Ejemplo: ¿pueden cotizar 2 cámaras más para el patio?"></textarea>
+                  @if (errorComentario()[c.id]) { <div class="msg-error">{{ errorComentario()[c.id] }}</div> }
+                  <div class="fila-enviar">
+                    <span class="ayuda">{{ textoComentario(c.id).length }}/500
+                      @if (c.estado === 'EMITIDA' || c.estado === 'SIN_RESPUESTA') { · Al enviarlo, la cotización pasa a negociación. }
+                    </span>
+                    <button class="btn" type="button" [disabled]="ocupado()" (click)="enviarComentario(c)">Enviar comentario</button>
+                  </div>
+                </div>
+              }
+            </div>
+          </section>
+        } @empty {
+          <section class="tarjeta">
+            <h2>Cotización</h2>
+            @if (d.etapa === 'Cerrada') {
+              <p class="ayuda">Este trabajo no necesitó una cotización.</p>
+            } @else {
+              <p class="ayuda">Todavía no tienes una cotización para este trabajo. Te avisaremos aquí cuando esté lista.</p>
+            }
+          </section>
+        }
+
+        <!-- ======================= Visitas e instalación ======================= -->
+        @for (s of d.servicios; track s.id) {
+          <section class="tarjeta">
+            <h2>
+              <span>{{ s.tipoEtiqueta }} <span [class]="'estado estado-serv-' + s.estado.toLowerCase()">{{ s.estadoEtiqueta }}</span></span>
+              <span class="nota">Orden {{ s.id | codigo:'OS' }}</span>
+            </h2>
+            <div class="datos datos-3">
+              <div class="dato"><small>Técnico</small>{{ s.tecnico ?? 'Por asignar' }}</div>
+              <div class="dato"><small>Fecha programada</small>{{ s.fechaProgramada ? (s.fechaProgramada | fechaHora) : 'Por coordinar' }}</div>
+              <div class="dato"><small>Dirección</small>{{ s.direccion ?? '—' }}</div>
+              @if (s.inicioReal) { <div class="dato"><small>Inicio</small>{{ s.inicioReal | fechaHora }}</div> }
+              @if (s.finReal) { <div class="dato"><small>Término</small>{{ s.finReal | fechaHora }}</div> }
+            </div>
+
+            @if (s.estado === 'PROGRAMADO') {
+              <p class="ayuda">Acordamos esta fecha contigo por teléfono. Si necesitas otro día, llámanos o escríbenos.</p>
+            }
+            @if (s.informe; as i) {
+              <h3 class="subtitulo">Informe técnico</h3>
+              @if (i.actividades) {
+                <div class="bloque-informe"><small>Trabajos realizados</small><p class="texto-largo">{{ i.actividades }}</p></div>
+              }
+              @if (i.datosLugar) {
+                <div class="bloque-informe"><small>Datos del lugar</small><p class="texto-largo">{{ i.datosLugar }}</p></div>
+              }
+              @if (i.observaciones) {
+                <div class="bloque-informe"><small>Observaciones del técnico</small><p class="texto-largo">{{ i.observaciones }}</p></div>
+              }
+              @if (i.materiales.length) {
+                <div class="tabla-envoltura">
+                  <table>
+                    <thead><tr><th>Material {{ s.tipo === 'VISITA' ? 'estimado' : 'utilizado' }}</th><th>Unidad</th><th class="num">Cantidad</th></tr></thead>
+                    <tbody>
+                      @for (m of i.materiales; track $index) {
+                        <tr><td>{{ m.descripcion }}</td><td>{{ m.unidad }}</td><td class="num">{{ m.cantidad | numero }}</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              @if (i.fotos.length) {
+                <h3 class="subtitulo">Fotos</h3>
+                <div class="galeria">
+                  @for (f of i.fotos; track f.id) {
+                    <a [href]="'/api/portal/servicios/' + s.id + '/fotos/' + f.id" target="_blank" rel="noopener" class="foto">
+                      <img [src]="'/api/portal/servicios/' + s.id + '/fotos/' + f.id" [alt]="f.nombre" loading="lazy" />
+                    </a>
+                  }
+                </div>
+              }
+            } @else if (s.estado === 'FINALIZADO') {
+              <p class="ayuda">El técnico terminó el trabajo sin registrar un informe.</p>
+            } @else {
+              <p class="ayuda">El informe técnico aparecerá aquí cuando el técnico termine.</p>
+            }
+            @if (s.actas.length) {
+              <h3 class="subtitulo">Equipos que se llevó el técnico</h3>
+              <p class="ayuda">Así quedó registrado cada equipo. Puedes imprimir el acta o guardarla en PDF.</p>
+              <app-actas-lista [actas]="s.actas" modo="cliente" />
+            }
+          </section>
+        }
+      </div>
+
+      <!-- ======================= Línea de tiempo ======================= -->
+      <aside class="tarjeta">
+        <h2>Historial</h2>
+        <ol class="linea-tiempo">
+          @for (e of d.lineaTiempo; track $index) {
+            <li [class.pendiente]="!e.realizado">
+              <span class="cuando">{{ e.fecha | fechaHora }}@if (!e.realizado) { · programado }</span>
+              <strong>{{ e.titulo }}</strong>
+              @if (e.detalle) { <span class="detalle">{{ e.detalle }}</span> }
+            </li>
+          }
+        </ol>
+      </aside>
+    </div>
+  } @else if (error()) {
+    <div class="alerta alerta-error" role="alert">{{ error() }}</div>
+    <a class="btn" routerLink="/mi-cuenta">Volver a Mi cuenta</a>
+  } @else {
+    <p class="ayuda">Cargando...</p>
+  }
+</main>
+
+<!-- Confirmación de aceptar o rechazar -->
+<ng-template #panelDecision let-c>
+  @if (decision(); as dec) {
+    <div class="confirmacion" [class.confirmacion-peligro]="dec.accion === 'RECHAZAR'">
+      @if (dec.accion === 'ACEPTAR') {
+        <p><strong>Vas a aceptar la cotización {{ c.codigo }} por {{ c.total | soles }}.</strong>
+          Te llamaremos para acordar el día del trabajo.</p>
+      } @else {
+        <p><strong>Vas a rechazar la cotización {{ c.codigo }}.</strong></p>
+      }
+      @if (dec.accion !== 'RECHAZAR') {
+        <label for="txtDecision">Comentario (opcional)</label>
+      } @else {
+        <label for="txtDecision">¿Por qué la rechazas? <span class="req">*</span></label>
+      }
+      <textarea id="txtDecision" rows="2" maxlength="500" [(ngModel)]="textoDecision"
+                [placeholder]="dec.accion === 'RECHAZAR' ? 'Ejemplo: el presupuesto supera lo que tenemos disponible.' : 'Ejemplo: prefiero que vengan en la mañana.'"></textarea>
+      @if (errorDecision()) { <div class="msg-error">{{ errorDecision() }}</div> }
+      <div class="botones-respuesta">
+        <button type="button" class="btn" [class.btn-primario]="dec.accion !== 'RECHAZAR'" [class.btn-peligro-lleno]="dec.accion === 'RECHAZAR'"
+                [disabled]="ocupado()" (click)="confirmarDecision()">
+          {{ ocupado() ? 'Enviando...' : (dec.accion === 'ACEPTAR' ? 'Confirmar aceptación' : 'Confirmar rechazo') }}
+        </button>
+        <button type="button" class="btn" [disabled]="ocupado()" (click)="cancelarDecision()">Cancelar</button>
+      </div>
+    </div>
+  }
+</ng-template>

@@ -5,12 +5,16 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import * as C from '../core/calculo';
 import { errorApi } from '../core/errores';
+import { CodigoPipe } from '../core/formato';
 import { ConCambiosPendientes } from '../core/guardias';
 import {
   ConfigCotizacion,
   CotizacionResponse,
   ErrorCampo,
   LineaResponse,
+  MaterialInforme,
+  ServicioDetalle,
+  ServicioFila,
   ProductoOpcion,
   SolicitudOpcion,
   TipoItem,
@@ -23,7 +27,9 @@ interface Linea {
   tipoItem: TipoItem;
   productoId: number | null;
   proveedor: string | null;
-  stock: number | null;
+  /** Referencial: si el proveedor tiene el producto (no es stock). */
+  disponibilidad: string | null;
+  proveedorTelefono: string | null;
   descripcion: string;
   unidad: string;
   cantidad: string;
@@ -48,7 +54,7 @@ const CAMPO_VISIBLE: Record<string, string> = { productoId: 'descripcion', id: '
  */
 @Component({
   selector: 'app-cotizacion-form',
-  imports: [FormsModule],
+  imports: [FormsModule, CodigoPipe],
   templateUrl: './cotizacion-form.html',
 })
 export class CotizacionForm implements OnInit, ConCambiosPendientes {
@@ -57,6 +63,9 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
 
   /** :id de la ruta (solo al editar). */
   readonly id = input<string>();
+  /** ?cliente=&solicitud= (al venir desde el aviso de una solicitud nueva). */
+  readonly cliente = input<string>();
+  readonly solicitud = input<string>();
 
   protected readonly etiquetaTipo = ETIQUETA_TIPO;
   protected readonly C = C;
@@ -68,6 +77,9 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
   protected titulo = signal('Nueva cotización');
   protected guardando = signal(false);
   protected cargando = signal(true);
+  /** Informe de la visita técnica finalizada (medidas y materiales estimados por el técnico). */
+  protected visita = signal<ServicioDetalle | null>(null);
+  protected agregados = signal<Set<number>>(new Set());
 
   protected errorGeneral = signal('');
   protected resumenErrores = signal<string[]>([]);
@@ -101,8 +113,14 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
         }
         this.cargarDesdeServidor(c);
         await this.cargarSolicitudes(c.clienteId, c.solicitudId);
+        this.cargarVisita(c.id);
       } else {
         this.cab.margenAplicado = String(Number(config.margenDefecto));
+        const cliente = Number(this.cliente());
+        if (cliente) {
+          this.cab.clienteId = cliente;
+          await this.cargarSolicitudes(cliente, Number(this.solicitud()) || null);
+        }
       }
     } catch (e) {
       this.errorGeneral.set(errorApi(e).mensaje);
@@ -111,11 +129,42 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
     }
   }
 
+  private async cargarVisita(cotizacionId: number) {
+    try {
+      const lista = await firstValueFrom(
+        this.http.get<ServicioFila[]>('/api/intranet/servicios', { params: { cotizacionId, tipo: 'VISITA', estado: 'FINALIZADO' } }),
+      );
+      if (lista.length) {
+        const ultima = lista[lista.length - 1];
+        this.visita.set(await firstValueFrom(this.http.get<ServicioDetalle>(`/api/intranet/servicios/${ultima.id}`)));
+      }
+    } catch {
+      // el informe es una ayuda; si no carga, la cotización se edita igual
+    }
+  }
+
+  /** Pasa un material del informe del técnico al detalle de la cotización. */
+  protected agregarDeVisita(m: MaterialInforme, indice: number) {
+    const l = this.nuevaLinea('MATERIAL');
+    l.descripcion = m.descripcion;
+    l.unidad = m.unidad;
+    l.cantidad = String(Number(m.cantidad));
+    if (m.productoId) {
+      l.productoId = m.productoId;
+      l.proveedor = m.proveedorNombre ?? null;
+      l.costoUnitario = m.precioActual != null ? Number(m.precioActual).toFixed(2) : '';
+      l.unidadEntera = (m.unidad ?? '').toUpperCase() === 'UND';
+    }
+    this.lineas.update((x) => [...x, l]);
+    this.agregados.update((s) => new Set(s).add(indice));
+    this.sucio = true;
+  }
+
   // ------------------------------------------------------------------ modelo de línea
 
   private nuevaLinea(tipo: TipoItem): Linea {
     return {
-      uid: ++this.contadorUid, id: null, tipoItem: tipo, productoId: null, proveedor: null, stock: null,
+      uid: ++this.contadorUid, id: null, tipoItem: tipo, productoId: null, proveedor: null, disponibilidad: null, proveedorTelefono: null,
       descripcion: '', unidad: tipo === 'MANO_OBRA' ? 'SERV' : '', cantidad: '1', costoUnitario: '',
       margenPct: tipo === 'MANO_OBRA' ? '' : this.cab.margenAplicado, precioUnitario: '', margenManual: false,
       costoActual: null, unidadEntera: false, sugerencias: null, marcada: -1,
@@ -126,7 +175,7 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
     const txt = (n: number | null) => (n == null ? '' : String(Number(n)));
     return {
       uid: ++this.contadorUid, id: l.id, tipoItem: l.tipoItem, productoId: l.productoId, proveedor: l.proveedorNombre,
-      stock: null, descripcion: l.descripcion ?? '', unidad: l.unidad ?? '', cantidad: txt(l.cantidad),
+      disponibilidad: null, proveedorTelefono: null, descripcion: l.descripcion ?? '', unidad: l.unidad ?? '', cantidad: txt(l.cantidad),
       costoUnitario: l.costoUnitario == null ? '' : Number(l.costoUnitario).toFixed(2),
       margenPct: txt(l.margenPct),
       precioUnitario: l.precioUnitario == null ? '' : Number(l.precioUnitario).toFixed(2),
@@ -187,18 +236,19 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
     return C.totales(importes, this.tasaIgvBp());
   }
 
-  /** Texto de ayuda bajo la descripción: proveedor, stock y avisos de precio. */
+  /** Texto de ayuda bajo la descripción: proveedor, disponibilidad referencial y avisos de precio. */
   protected meta(l: Linea): { texto: string; aviso: boolean } {
     const partes: string[] = [];
     let aviso = false;
     if (this.tieneProducto(l)) {
       if (l.proveedor) partes.push('Proveedor: ' + l.proveedor);
-      if (l.stock != null) {
-        partes.push('Stock: ' + l.stock);
-        if (Number(l.cantidad) > l.stock) {
-          partes.push('cantidad mayor al stock del proveedor');
-          aviso = true;
-        }
+      if (l.proveedorTelefono) partes.push('Tel. ' + l.proveedorTelefono);
+      if (l.disponibilidad === 'CONSULTAR') {
+        partes.push('consultar al proveedor si lo tiene');
+        aviso = true;
+      } else if (l.disponibilidad === 'NO_DISPONIBLE') {
+        partes.push('el proveedor no lo tiene por ahora');
+        aviso = true;
       }
       const costo = C.aCentesimas(l.costoUnitario);
       if (l.costoActual != null && costo != null && l.costoActual !== costo) {
@@ -235,7 +285,7 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
     if (campo === 'descripcion' && this.usaCatalogo(l)) {
       if (this.tieneProducto(l)) {
         // Cambió el texto de un producto ya elegido: se desvincula del catálogo
-        Object.assign(l, { productoId: null, proveedor: null, stock: null, costoActual: null, unidadEntera: false, costoUnitario: '', unidad: '' });
+        Object.assign(l, { productoId: null, proveedor: null, disponibilidad: null, proveedorTelefono: null, costoActual: null, unidadEntera: false, costoUnitario: '', unidad: '' });
       }
       this.buscarProductos(l, valor);
     }
@@ -289,7 +339,8 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
 
   protected elegir(l: Linea, p: ProductoOpcion) {
     Object.assign(l, {
-      productoId: p.id, descripcion: p.nombre, proveedor: p.proveedor, stock: p.stock, unidad: p.unidad,
+      productoId: p.id, descripcion: p.nombre, proveedor: p.proveedor, disponibilidad: p.disponibilidad,
+      proveedorTelefono: p.proveedorTelefono, unidad: p.unidad,
       unidadEntera: (p.unidad ?? '').toUpperCase() === 'UND',
       costoUnitario: Number(p.precio).toFixed(2), // foto del precio actual del proveedor
       costoActual: null, sugerencias: null,
@@ -329,7 +380,9 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
     if (!clienteId) return;
     try {
       const lista = await firstValueFrom(
-        this.http.get<SolicitudOpcion[]>(`/api/intranet/catalogo/clientes/${clienteId}/solicitudes`),
+        // Al editar se envía la cotización para que su propia solicitud siga en la lista
+        this.http.get<SolicitudOpcion[]>(`/api/intranet/catalogo/clientes/${clienteId}/solicitudes`,
+          { params: this.id() ? { cotizacionId: this.id()! } : {} }),
       );
       this.solicitudes.set(lista);
       this.cab.solicitudId = seleccionada;
@@ -340,7 +393,8 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
 
   // ------------------------------------------------------------------ validación y errores
 
-  private validar(): ErrorCampo[] {
+  /** Sin líneas se puede guardar (por ejemplo, para pedir la visita técnica), pero no enviar. */
+  private validar(enviar: boolean): ErrorCampo[] {
     const errores: ErrorCampo[] = [];
     const add = (campo: string, mensaje: string) => errores.push({ campo, mensaje });
     const margen = C.aCentesimas(this.cab.margenAplicado);
@@ -349,7 +403,7 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
     if (!this.cab.clienteId) add('clienteId', 'Seleccione un cliente');
     if (margen == null || margen > 10000) add('margenAplicado', 'Ingrese un margen entre 0 y 100 (máx. 2 decimales)');
     if (!Number.isInteger(dias) || dias < 1 || dias > 90) add('diasValidez', 'Ingrese entre 1 y 90 días');
-    if (this.lineas().length === 0) add('lineas', 'Agregue al menos una línea a la cotización');
+    if (enviar && this.lineas().length === 0) add('lineas', 'Agregue al menos una línea a la cotización');
 
     this.lineas().forEach((l, i) => {
       const p = `lineas[${i}].`;
@@ -456,8 +510,10 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
     };
   }
 
-  protected async guardar() {
-    const errores = this.validar();
+  /** Guarda el borrador y, si se pide, lo envía al cliente en el mismo paso (queda Emitida). */
+  protected async guardar(enviar = false) {
+    if (enviar && !confirm('¿Guardar y enviar al cliente? Los precios quedarán fijos y el cliente la verá en su cuenta.')) return;
+    const errores = this.validar(enviar);
     if (errores.length) {
       this.mostrarErrores(errores);
       return;
@@ -472,7 +528,19 @@ export class CotizacionForm implements OnInit, ConCambiosPendientes {
           : this.http.post<CotizacionResponse>('/api/intranet/cotizaciones', this.construirPeticion()),
       );
       this.sucio = false;
-      await this.router.navigate(['/intranet/cotizaciones', r.id], { queryParams: { guardado: 1 } });
+      if (!enviar) {
+        await this.router.navigate(['/intranet/cotizaciones', r.id], { queryParams: { guardado: 1 } });
+        return;
+      }
+      try {
+        await firstValueFrom(
+          this.http.post<CotizacionResponse>(`/api/intranet/cotizaciones/${r.id}/estado`, { estado: 'EMITIDA', motivo: null, filaVersion: r.filaVersion }),
+        );
+        await this.router.navigate(['/intranet/cotizaciones', r.id], { queryParams: { enviada: 1 } });
+      } catch (e) {
+        // El borrador sí quedó guardado: se muestra por qué no se pudo enviar.
+        await this.router.navigate(['/intranet/cotizaciones', r.id], { state: { errorEnvio: errorApi(e).mensaje } });
+      }
     } catch (e) {
       const err = errorApi(e);
       if (err.tipo === 'VALIDACION') this.mostrarErrores(err.errores, err.mensaje);

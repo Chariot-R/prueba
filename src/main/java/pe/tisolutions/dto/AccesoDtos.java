@@ -50,6 +50,10 @@ public final class AccesoDtos {
     }
 
     public record ResumenAdminDto(long personalActivo, long clientesWeb, long cotizaciones, long fallidos24h,
-                                  java.util.List<AccesoDto> accesos) {
+                                  java.util.List<AccesoDto> accesos, java.util.List<ConteoEstado> cotizacionesPorEstado) {
+    }
+
+    /** Cuántas cotizaciones hay en cada estado (para el gráfico de barras del Dashboard). */
+    public record ConteoEstado(String estado, String etiqueta, long cantidad) {
     }
 }

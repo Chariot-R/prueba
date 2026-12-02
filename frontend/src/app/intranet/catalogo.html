@@ -1,0 +1,253 @@
+<header class="cabecera">
+  <div>
+    <h1>Catálogo</h1>
+    <div class="sub">Productos y materiales de los proveedores, con precio (IGV incluido) y disponibilidad referencial: quién lo tiene y a quién consultar</div>
+  </div>
+  <div class="acciones">
+    @if (pestana() === 'productos') {
+      <button class="btn btn-primario" type="button" (click)="nuevoProducto()">Nuevo producto</button>
+    } @else {
+      <button class="btn btn-primario" type="button" (click)="nuevoProveedor()">Nuevo proveedor</button>
+    }
+  </div>
+</header>
+
+<div class="pagina">
+  <nav class="pestanas-internas">
+    <button type="button" [class.activa]="pestana() === 'productos'" (click)="pestana.set('productos')">Productos</button>
+    <button type="button" [class.activa]="pestana() === 'proveedores'" (click)="pestana.set('proveedores')">Proveedores</button>
+  </nav>
+
+  @if (error()) {
+    <div class="alerta alerta-error" role="alert">{{ error() }}</div>
+  }
+  @if (aviso()) {
+    <div class="alerta alerta-ok" role="status">{{ aviso() }}</div>
+  }
+
+  @if (pestana() === 'productos') {
+    <form class="tarjeta filtros filtros-catalogo" (ngSubmit)="buscar()">
+      <div class="campo">
+        <label for="texto">Buscar</label>
+        <input id="texto" name="texto" placeholder="Nombre, marca o modelo" [(ngModel)]="filtros.texto" />
+      </div>
+      <div class="campo">
+        <label for="categoria">Categoría</label>
+        <select id="categoria" name="categoria" [(ngModel)]="filtros.categoria">
+          <option value="">Todas</option>
+          @for (c of categorias(); track c.valor) { <option [value]="c.valor">{{ c.etiqueta }}</option> }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="proveedor">Proveedor</label>
+        <select id="proveedor" name="proveedor" [(ngModel)]="filtros.proveedorId">
+          <option value="">Todos</option>
+          @for (p of proveedores(); track p.id) { <option [value]="p.id">{{ p.nombre }}</option> }
+        </select>
+      </div>
+      <label class="check">
+        <input type="checkbox" name="inactivos" [(ngModel)]="filtros.incluirInactivos" /> Incluir desactivados
+      </label>
+      <button class="btn" type="submit">Filtrar</button>
+    </form>
+
+    <section class="tarjeta">
+      <h2>Productos <span class="nota">{{ productos()?.length ?? 0 }} encontrados</span></h2>
+      <div class="tabla-envoltura">
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th><th>Categoría</th><th>Proveedor</th><th>Unidad</th>
+              <th class="num">Precio</th><th>Disponibilidad</th><th>Actualizado</th><th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of productos() ?? []; track p.id) {
+              <tr [class.inactivo]="!p.activo">
+                <td>
+                  <strong>{{ p.nombre }}</strong>
+                  @if (p.marca || p.modelo) { <div class="meta-linea">{{ p.marca }} {{ p.modelo }}</div> }
+                  @if (p.conSerie) { <div class="meta-linea">Equipo con n.º de serie</div> }
+                  @if (!p.activo) { <span class="estado estado-baja">Desactivado</span> }
+                </td>
+                <td>{{ p.categoriaEtiqueta }}</td>
+                <td>
+                  {{ p.proveedorNombre }}
+                  @if (p.proveedorTelefono) { <div class="meta-linea">Tel. {{ p.proveedorTelefono }}</div> }
+                </td>
+                <td>{{ p.unidad }}</td>
+                <td class="num">{{ p.precio | soles }}</td>
+                <td><span [class]="'estado disp-' + p.disponibilidad">{{ p.disponibilidadEtiqueta }}</span></td>
+                <td class="sin-salto">{{ p.fechaActualizacion | fecha }}</td>
+                <td>
+                  <div class="acciones">
+                    <button class="btn btn-chico" type="button" (click)="editarProducto(p)">Editar</button>
+                    <button class="btn btn-chico" type="button" (click)="verHistorial(p)">Historial</button>
+                    <button class="btn btn-chico" type="button" (click)="cambiarActivo(p)">{{ p.activo ? 'Desactivar' : 'Activar' }}</button>
+                    <button class="btn btn-chico btn-peligro" type="button" (click)="eliminar(p)">Eliminar</button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="vacio">{{ productos() === null ? 'Cargando...' : 'No hay productos con estos filtros.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  } @else {
+    <section class="tarjeta">
+      <h2>Proveedores</h2>
+      <div class="tabla-envoltura">
+        <table>
+          <thead><tr><th>Proveedor</th><th>RUC</th><th>Contacto</th><th>Teléfono</th><th class="num">Productos</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <tbody>
+            @for (p of proveedores(); track p.id) {
+              <tr [class.inactivo]="!p.activo">
+                <td><strong>{{ p.nombre }}</strong></td>
+                <td>{{ p.ruc ?? '—' }}</td>
+                <td>{{ p.contacto ?? '—' }}</td>
+                <td>{{ p.telefono ?? '—' }}</td>
+                <td class="num">{{ p.productos }}</td>
+                <td><span [class]="'estado ' + (p.activo ? 'estado-activo' : 'estado-baja')">{{ p.activo ? 'Activo' : 'Inactivo' }}</span></td>
+                <td>
+                  <div class="acciones">
+                    <button class="btn btn-chico" type="button" (click)="editarProveedor(p)">Editar</button>
+                    <button class="btn btn-chico" type="button" (click)="activarProveedor(p)">{{ p.activo ? 'Desactivar' : 'Activar' }}</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>
+
+<!-- Producto -->
+<dialog #dlgProducto class="dialogo-ancho">
+  <h3>{{ editandoId() ? 'Editar producto' : 'Nuevo producto' }}</h3>
+  @if (erroresProducto()['general']; as m) { <div class="alerta alerta-error">{{ m }}</div> }
+  <form (ngSubmit)="guardarProducto()">
+    <div class="dos-columnas">
+      <div class="campo">
+        <label for="pProveedor">Proveedor <span class="req">*</span></label>
+        <select id="pProveedor" name="pProveedor" [(ngModel)]="producto.proveedorId" [class.invalido]="erroresProducto()['proveedorId']">
+          <option [ngValue]="null">Elegir...</option>
+          @for (p of proveedoresActivos(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
+        </select>
+        @if (erroresProducto()['proveedorId']; as m) { <div class="msg-error">{{ m }}</div> }
+      </div>
+      <div class="campo">
+        <label for="pCategoria">Categoría <span class="req">*</span></label>
+        <select id="pCategoria" name="pCategoria" [(ngModel)]="producto.categoria" [class.invalido]="erroresProducto()['categoria']">
+          <option value="">Elegir...</option>
+          @for (c of categorias(); track c.valor) { <option [value]="c.valor">{{ c.etiqueta }}</option> }
+        </select>
+        @if (erroresProducto()['categoria']; as m) { <div class="msg-error">{{ m }}</div> }
+      </div>
+    </div>
+    <div class="campo">
+      <label for="pNombre">Nombre <span class="req">*</span></label>
+      <input id="pNombre" name="pNombre" maxlength="150" placeholder="Ejemplo: Tubo Conduit EMT 3/4&quot; x 3 m"
+             [(ngModel)]="producto.nombre" [class.invalido]="erroresProducto()['nombre']" />
+      @if (erroresProducto()['nombre']; as m) { <div class="msg-error">{{ m }}</div> }
+    </div>
+    <div class="dos-columnas">
+      <div class="campo">
+        <label for="pMarca">Marca</label>
+        <input id="pMarca" name="pMarca" maxlength="60" [(ngModel)]="producto.marca" />
+      </div>
+      <div class="campo">
+        <label for="pModelo">Modelo</label>
+        <input id="pModelo" name="pModelo" maxlength="60" [(ngModel)]="producto.modelo" />
+      </div>
+    </div>
+    <div class="tres-columnas">
+      <div class="campo">
+        <label for="pUnidad">Unidad <span class="req">*</span></label>
+        <input id="pUnidad" name="pUnidad" maxlength="10" placeholder="UND, M, ROL" [(ngModel)]="producto.unidad"
+               [class.invalido]="erroresProducto()['unidad']" />
+        @if (erroresProducto()['unidad']; as m) { <div class="msg-error">{{ m }}</div> }
+      </div>
+      <div class="campo">
+        <label for="pPrecio">Precio S/ (con IGV) <span class="req">*</span></label>
+        <input id="pPrecio" name="pPrecio" type="number" min="0" step="0.01" [(ngModel)]="producto.precio"
+               [class.invalido]="erroresProducto()['precio']" />
+        @if (erroresProducto()['precio']; as m) { <div class="msg-error">{{ m }}</div> }
+      </div>
+      <div class="campo">
+        <label for="pDisp">¿El proveedor lo tiene? <span class="req">*</span></label>
+        <select id="pDisp" name="pDisp" [(ngModel)]="producto.disponibilidad"
+                [class.invalido]="erroresProducto()['disponibilidad']">
+          @for (d of disponibilidades(); track d.valor) { <option [value]="d.valor">{{ d.etiqueta }}</option> }
+        </select>
+        @if (erroresProducto()['disponibilidad']; as m) { <div class="msg-error">{{ m }}</div> }
+      </div>
+    </div>
+    <label class="check">
+      <input type="checkbox" name="pConSerie" [(ngModel)]="producto.conSerie" />
+      Equipo con número de serie (cámara, grabador, switch...). La serie se anota al recibir la compra y sirve para la garantía.
+    </label>
+    @if (erroresProducto()['conSerie']; as m) { <div class="msg-error">{{ m }}</div> }
+    <p class="ayuda">No se lleva stock: la empresa compra al proveedor recién cuando el cliente acepta la cotización (orden de compra).</p>
+    @if (editandoId()) {
+      <p class="ayuda">Si cambias el precio o la disponibilidad, queda registrado en el historial. Las cotizaciones ya emitidas no cambian.</p>
+    }
+    <div class="pie">
+      <button class="btn" type="button" (click)="cerrarProducto()">Cancelar</button>
+      <button class="btn btn-primario" type="submit" [disabled]="guardando()">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Historial de precios -->
+<dialog #dlgHistorial>
+  <h3>Historial de precio y disponibilidad</h3>
+  <p class="ayuda" style="margin-top:-6px">{{ historialDe()?.nombre }}</p>
+  <div class="tabla-envoltura">
+    <table>
+      <thead><tr><th>Fecha</th><th class="num">Precio</th><th>Disponibilidad</th></tr></thead>
+      <tbody>
+        @for (h of historial(); track $index) {
+          <tr><td>{{ h.fecha | fechaHora }}</td><td class="num">{{ h.precio | soles }}</td><td>{{ h.disponibilidad ?? '—' }}</td></tr>
+        } @empty {
+          <tr><td colspan="3" class="vacio">Sin registros.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="pie"><button class="btn" type="button" (click)="cerrarHistorial()">Cerrar</button></div>
+</dialog>
+
+<!-- Proveedor -->
+<dialog #dlgProveedor>
+  <h3>{{ proveedorId() ? 'Editar proveedor' : 'Nuevo proveedor' }}</h3>
+  @if (erroresProveedor()['general']; as m) { <div class="alerta alerta-error">{{ m }}</div> }
+  <form (ngSubmit)="guardarProveedor()">
+    <div class="campo">
+      <label for="prNombre">Nombre <span class="req">*</span></label>
+      <input id="prNombre" name="prNombre" maxlength="100" [(ngModel)]="proveedor.nombre" [class.invalido]="erroresProveedor()['nombre']" />
+      @if (erroresProveedor()['nombre']; as m) { <div class="msg-error">{{ m }}</div> }
+    </div>
+    <div class="campo">
+      <label for="prRuc">RUC</label>
+      <input id="prRuc" name="prRuc" maxlength="11" inputmode="numeric" [(ngModel)]="proveedor.ruc" [class.invalido]="erroresProveedor()['ruc']" />
+      @if (erroresProveedor()['ruc']; as m) { <div class="msg-error">{{ m }}</div> }
+    </div>
+    <div class="campo">
+      <label for="prContacto">Contacto (correo o nombre)</label>
+      <input id="prContacto" name="prContacto" maxlength="150" [(ngModel)]="proveedor.contacto" />
+    </div>
+    <div class="campo">
+      <label for="prTelefono">Teléfono</label>
+      <input id="prTelefono" name="prTelefono" maxlength="15" [(ngModel)]="proveedor.telefono" [class.invalido]="erroresProveedor()['telefono']" />
+      @if (erroresProveedor()['telefono']; as m) { <div class="msg-error">{{ m }}</div> }
+    </div>
+    <div class="pie">
+      <button class="btn" type="button" (click)="cerrarProveedor()">Cancelar</button>
+      <button class="btn btn-primario" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>

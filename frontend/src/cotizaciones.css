@@ -18,9 +18,9 @@
 .fila-error td { background: #fdf5f5; }
 
 .tipo { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 3px; white-space: nowrap; }
-.tipo-PRODUCTO { background: #e6edfb; color: #1e40af; }
-.tipo-MATERIAL { background: #efeafb; color: #5b21b6; }
-.tipo-MANO_OBRA { background: #fbf3dd; color: #854d0e; }
+.tipo-PRODUCTO { background: #dbe6fb; color: #1e3a8a; }
+.tipo-MATERIAL { background: #e6ddfa; color: #4c1d95; }
+.tipo-MANO_OBRA { background: #f8ebc4; color: #713f12; }
 
 @media (min-width: 961px) { .envoltura-detalle { overflow: visible; } }
 
@@ -34,7 +34,7 @@
 .sugerencias div { padding: 8px 10px; cursor: pointer; border-bottom: 1px solid var(--borde-suave); }
 .sugerencias div:hover, .sugerencias div.marcada { background: var(--primario-suave); }
 .sugerencias small { color: var(--suave); display: block; }
-.sin-stock { color: var(--peligro); }
+.no-disponible { color: var(--peligro); }
 .meta-linea { font-size: 12px; color: var(--suave); margin-top: 3px; }
 .meta-linea.aviso { color: var(--aviso); }
 
@@ -66,3 +66,72 @@
   .filtros, .rejilla, .datos { grid-template-columns: 1fr; }
   .rejilla .ancho-2, .dato.ancho-2 { grid-column: auto; }
 }
+
+/* Catálogo */
+.pestanas-internas { display: flex; gap: 4px; border-bottom: 1px solid var(--borde); margin-bottom: 16px; }
+.pestanas-internas button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; font-weight: 600; color: var(--suave); cursor: pointer; }
+.pestanas-internas button.activa { color: var(--texto); border-bottom-color: var(--primario); }
+.filtros-catalogo { grid-template-columns: 2fr 1fr 1fr auto auto; }
+tr.inactivo td { color: var(--suave); }
+.tres-columnas { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 14px; }
+dialog.dialogo-ancho { width: min(620px, 94vw); }
+@media (max-width: 560px) { .tres-columnas, .filtros-catalogo { grid-template-columns: 1fr; } }
+
+.tarjeta-visita { border-left: 4px solid #c2410c; }
+
+/* Servicios técnicos */
+.filtros-servicios { grid-template-columns: 1fr 1fr auto; max-width: 640px; }
+.estado-serv-pendiente { background: #f8ebc4; color: #713f12; }
+.estado-serv-programado { background: #dbe6fb; color: #1e3a8a; }
+.estado-serv-en_proceso { background: #fde4d0; color: #7c2d12; }
+.estado-serv-finalizado { background: #d6f0df; color: #14532d; }
+.estado-serv-anulado { background: #e5e8ec; color: #374151; text-decoration: line-through; }
+.estado-requiere-visita { background: #fde4d0; color: #7c2d12; }
+.tipo-VISITA { background: #fde4d0; color: #7c2d12; }
+.tipo-INSTALACION { background: #d6f0df; color: #14532d; }
+.rejilla .ancho-4 { grid-column: 1 / -1; }
+.ocupados { margin: 0 0 14px; padding-left: 18px; color: var(--suave); font-size: 13px; }
+.subtitulo { font-size: 14px; margin: 18px 0 8px; }
+.texto-largo { white-space: pre-wrap; font-weight: 400 !important; }
+.galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.galeria img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--borde); border-radius: var(--radio); display: block; }
+.foto { display: flex; flex-direction: column; gap: 4px; }
+
+/* Panel del técnico (celular) */
+.pagina-tecnico { max-width: 720px; }
+.orden { display: block; background: var(--blanco); border: 1px solid var(--borde); border-left: 4px solid var(--primario); border-radius: var(--radio); padding: 12px 14px; margin-bottom: 10px; color: var(--texto); }
+.orden:hover { text-decoration: none; background: #f7f9fc; }
+.orden-cerrada { border-left-color: var(--borde); }
+.orden-cabecera { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+.orden-dato { color: var(--texto-2); font-size: 13px; margin-top: 2px; }
+.botones-grandes { display: grid; gap: 10px; margin-bottom: 18px; }
+.material { display: grid; grid-template-columns: 1fr 80px 70px auto; gap: 8px; align-items: start; margin-bottom: 8px; }
+.pie-form-izq { margin-top: 16px; }
+.subir-foto { cursor: pointer; }
+.subir-foto.deshabilitado { opacity: .6; pointer-events: none; }
+@media (max-width: 560px) {
+  .material { grid-template-columns: 1fr 70px 60px; }
+  .material .btn-texto { grid-column: 1 / -1; justify-self: start; }
+  .filtros-servicios { grid-template-columns: 1fr; }
+}
+
+/* Órdenes de compra al proveedor */
+.oc-PENDIENTE { background: #f8ebc4; color: #713f12; }
+.oc-PEDIDA { background: #dbe6fb; color: #1e3a8a; }
+.oc-RECIBIDA { background: #d6f0df; color: #14532d; }
+.oc-ANULADA { background: #e5e8ec; color: #374151; text-decoration: line-through; }
+fieldset.series { border: 1px solid var(--borde-suave); border-radius: var(--radio); padding: 10px 14px 12px; margin: 0 0 12px; }
+fieldset.series legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
+.series-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.pie-acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+/* Cadena de documentos relacionados (S › C › OS › OC › AR) */
+.cadena { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 12px; }
+.cadena .grupo { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.cadena .sep { color: var(--placeholder); font-weight: 700; }
+.cadena .eslabon { display: inline-block; padding: 1px 7px; border: 1px solid var(--borde); border-radius: 3px; background: var(--blanco); color: var(--primario); font-weight: 600; white-space: nowrap; }
+.cadena a.eslabon:hover { background: var(--primario-suave); text-decoration: none; }
+.cadena span.eslabon { color: var(--texto-2); }
+.cadena .eslabon.actual { background: var(--marino); border-color: var(--marino); color: #fff; }
+.cadena .eslabon.cerrado { text-decoration: line-through; color: var(--placeholder); }
+.cadena .eslabon.actual.cerrado { color: #c9d2df; }

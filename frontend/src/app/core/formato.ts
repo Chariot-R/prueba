@@ -57,3 +57,17 @@ export class FechaHoraPipe implements PipeTransform {
 export class ClaseEstadoPipe implements PipeTransform {
   transform = claseEstado;
 }
+
+/**
+ * Código para mostrar a partir del id: (7, 'S') -> "S-007" (solicitud), (12, 'OS') -> "OS-012" (orden de servicio).
+ * Solicitudes y órdenes usan prefijos distintos para no confundirlas.
+ */
+export function codigo(id: number | null | undefined, prefijo: 'S' | 'OS'): string {
+  if (id === null || id === undefined) return '—';
+  return `${prefijo}-${String(id).padStart(3, '0')}`;
+}
+
+@Pipe({ name: 'codigo' })
+export class CodigoPipe implements PipeTransform {
+  transform = codigo;
+}

@@ -5,14 +5,18 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { errorApi } from '../core/errores';
 import { ClaseEstadoPipe, FechaPipe, SolesPipe } from '../core/formato';
 import { ConfigCotizacion, CotizacionResumen, Opcion, Pagina } from '../core/modelos';
+import { SesionService } from '../core/sesion.service';
+import { Novedades } from '../intranet/novedades';
 
 /** Listado de cotizaciones con filtros. Los filtros viajan en la URL (se conservan al volver atrás). */
 @Component({
   selector: 'app-cotizaciones-lista',
-  imports: [FormsModule, RouterLink, FechaPipe, SolesPipe, ClaseEstadoPipe],
+  imports: [FormsModule, RouterLink, FechaPipe, SolesPipe, ClaseEstadoPipe, Novedades],
   templateUrl: './cotizaciones-lista.html',
 })
 export class CotizacionesLista {
+  /** Ventas entra a esta pantalla al iniciar sesión: aquí ve sus novedades (el admin las ve en su Dashboard). */
+  protected readonly esVentas = inject(SesionService).personal()?.rol === 'VENTAS';
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly ruta = inject(ActivatedRoute);

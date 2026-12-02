@@ -5,8 +5,11 @@
   </div>
   <div class="acciones">
     <button class="btn" type="button" (click)="cancelar()">Cancelar</button>
-    <button class="btn btn-primario" type="button" (click)="guardar()" [disabled]="guardando() || cargando()">
+    <button class="btn" type="button" (click)="guardar()" [disabled]="guardando() || cargando()">
       {{ guardando() ? 'Guardando...' : 'Guardar borrador' }}
+    </button>
+    <button class="btn btn-primario" type="button" (click)="guardar(true)" [disabled]="guardando() || cargando()">
+      Guardar y enviar al cliente
     </button>
   </div>
 </header>
@@ -50,7 +53,7 @@
           @if (erroresCab()['solicitudId']; as m) {
             <div class="msg-error">{{ m }}</div>
           } @else {
-            <div class="ayuda">Opcional. Solo se muestran solicitudes abiertas del cliente.</div>
+            <div class="ayuda">Opcional. Solo se muestran solicitudes del cliente que todavía no tienen una cotización en curso.</div>
           }
         </div>
         <div class="campo">
@@ -72,6 +75,38 @@
         </div>
       </div>
     </section>
+
+    @if (visita(); as v) {
+      <section class="tarjeta tarjeta-visita">
+        <h2>Informe de la visita técnica <span class="nota">{{ v.servicio.tecnicoNombre }} · {{ v.servicio.id | codigo:'OS' }}</span></h2>
+        @if (v.informe; as i) {
+          <dl class="datos-lista">
+            <dt>Datos del lugar</dt><dd class="texto-largo">{{ i.datosLugar ?? '—' }}</dd>
+            @if (i.observaciones) { <dt>Observaciones</dt><dd class="texto-largo">{{ i.observaciones }}</dd> }
+          </dl>
+          @if (i.materiales.length) {
+            <h3 class="subtitulo">Materiales estimados por el técnico</h3>
+            <div class="tabla-envoltura">
+              <table>
+                <thead><tr><th>Material</th><th>Unidad</th><th class="num">Cantidad</th><th></th></tr></thead>
+                <tbody>
+                  @for (m of i.materiales; track $index; let k = $index) {
+                    <tr>
+                      <td>{{ m.descripcion }} @if (!m.productoId) { <span class="meta-linea">(fuera de catálogo: ingresa su costo)</span> }</td>
+                      <td>{{ m.unidad }}</td>
+                      <td class="num">{{ m.cantidad }}</td>
+                      <td><button class="btn btn-chico" type="button" [disabled]="agregados().has(k)" (click)="agregarDeVisita(m, k)">
+                        {{ agregados().has(k) ? 'Agregado' : 'Agregar al detalle' }}</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+        <a [href]="'/intranet/servicios/' + v.servicio.id" target="_blank" rel="noopener">Ver informe completo con fotos</a>
+      </section>
+    }
 
     <section class="tarjeta">
       <h2>
@@ -122,7 +157,7 @@
                               <strong>{{ p.nombre }}</strong>
                               <small>
                                 {{ p.proveedor }} · {{ C.solesCent(C.aCentesimas(p.precio.toFixed(2))) }} / {{ p.unidad }} ·
-                                <span [class.sin-stock]="p.stock <= 0">stock {{ p.stock }}</span>
+                                <span [class.no-disponible]="p.disponibilidad === 'NO_DISPONIBLE'">{{ p.disponibilidadEtiqueta }}</span>
                               </small>
                             </div>
                           } @empty {

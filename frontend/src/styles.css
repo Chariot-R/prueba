@@ -5,24 +5,26 @@
 :root {
   --marino: #0f1e36;
   --marino-2: #172a48;
-  --marino-texto: #a9b4c4;
+  --marino-texto: #c9d2df;
   --primario: #1d4ed8;
   --primario-hover: #1e40af;
   --primario-suave: #e8eefc;
   --fondo: #f3f5f8;
   --blanco: #ffffff;
-  --borde: #d9dfe7;
-  --borde-suave: #e9edf2;
-  --texto: #111827;
-  --texto-2: #374151;
-  --suave: #6b7280;
+  --borde: #c7cfda;
+  --borde-suave: #dfe4ea;
+  --texto: #0b1220;
+  --texto-2: #1f2937;
+  --suave: #4b5563;
+  --placeholder: #6b7280;
+  --marino-tenue: #a3b1c6;
   --peligro: #b91c1c;
   --peligro-fondo: #fdf0f0;
   --peligro-borde: #f2c4c4;
-  --aviso: #92400e;
+  --aviso: #7c2d12;
   --aviso-fondo: #fdf6e7;
   --aviso-borde: #f0d9a8;
-  --ok: #166534;
+  --ok: #14532d;
   --ok-fondo: #eef8f1;
   --ok-borde: #bfe0c9;
   --info: #1e3a8a;
@@ -61,7 +63,8 @@ input, select, textarea {
   background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio);
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--primario-suave); border-color: var(--primario); }
-input[readonly], input:disabled, select:disabled { background: #f6f7f9; color: var(--suave); }
+input[readonly], input:disabled, select:disabled { background: #eef1f4; color: var(--texto-2); }
+::placeholder { color: var(--placeholder); opacity: 1; }
 textarea { resize: vertical; min-height: 64px; }
 input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--primario); }
 .invalido { border-color: var(--peligro) !important; background: var(--peligro-fondo) !important; }
@@ -115,8 +118,8 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--p
 .tabla-envoltura { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th {
-  text-align: left; font-size: 12px; color: var(--suave); font-weight: 600; padding: 8px;
-  border-bottom: 1px solid var(--borde); white-space: nowrap; background: #fafbfc;
+  text-align: left; font-size: 12px; color: var(--texto-2); font-weight: 700; padding: 8px;
+  border-bottom: 1px solid var(--borde); white-space: nowrap; background: #eef1f5;
 }
 td { padding: 9px 8px; border-bottom: 1px solid var(--borde-suave); vertical-align: top; }
 tr.clic { cursor: pointer; }
@@ -125,15 +128,19 @@ tr.clic:hover td { background: #f7f9fc; }
 .vacio { text-align: center; color: var(--suave); padding: 26px; }
 
 /* Estados (cotizaciones, cuentas, accesos): texto de color con fondo claro, sin bordes redondos */
-.estado { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 3px; background: #eef0f3; color: #4b5563; white-space: nowrap; }
-.estado-borrador { background: #eef0f3; color: #4b5563; }
-.estado-emitida { background: #e6edfb; color: #1e40af; }
-.estado-en-negociacion { background: #fdf0e6; color: #9a3412; }
-.estado-aceptada, .estado-activo, .estado-ok { background: #e7f5ec; color: #166534; }
-.estado-rechazada, .estado-bloqueado, .estado-error { background: #fbe9e9; color: #991b1b; }
-.estado-sin-respuesta, .estado-aviso { background: #fbf3dd; color: #854d0e; }
-.estado-anulada, .estado-baja { background: #eceef1; color: #4b5563; text-decoration: line-through; }
-.estado-reemplazada { background: #efeafb; color: #5b21b6; }
+.estado { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 3px; background: #e5e8ec; color: #1f2937; white-space: nowrap; }
+.estado-borrador { background: #e5e8ec; color: #1f2937; }
+.estado-emitida { background: #dbe6fb; color: #1e3a8a; }
+.estado-en-negociacion { background: #fde4d0; color: #7c2d12; }
+.estado-aceptada, .estado-activo, .estado-ok { background: #d6f0df; color: #14532d; }
+.estado-rechazada, .estado-bloqueado, .estado-error { background: #f9dcdc; color: #7f1d1d; }
+.estado-sin-respuesta, .estado-aviso { background: #f8ebc4; color: #713f12; }
+.estado-anulada, .estado-baja { background: #e5e8ec; color: #374151; text-decoration: line-through; }
+.estado-reemplazada { background: #e6ddfa; color: #4c1d95; }
+/* Disponibilidad referencial del catálogo (no es stock) */
+.disp-DISPONIBLE { background: #d6f0df; color: #14532d; }
+.disp-CONSULTAR { background: #f8ebc4; color: #713f12; }
+.disp-NO_DISPONIBLE { background: #f9dcdc; color: #7f1d1d; }
 
 /* ------------------------------ Diálogos ------------------------------ */
 dialog { border: 1px solid var(--borde); border-radius: var(--radio); padding: 20px; width: min(440px, 92vw); }

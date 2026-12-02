@@ -1,0 +1,124 @@
+@if (d(); as d) {
+  <header class="cabecera">
+    <div>
+      <h1>
+        {{ d.servicio.tipoEtiqueta }} {{ d.servicio.id | codigo:'OS' }}
+        <span [class]="'estado estado-serv-' + d.servicio.estado.toLowerCase()">{{ d.servicio.estadoEtiqueta }}</span>
+      </h1>
+      <div class="sub">{{ d.servicio.inicio | fechaHora }} a {{ d.servicio.fin | fechaHora }}</div>
+    </div>
+    <div class="acciones"><a class="btn" routerLink="/intranet/tecnico">Mis órdenes</a></div>
+  </header>
+
+  <div class="pagina pagina-tecnico">
+    @if (error()) { <div class="alerta alerta-error" role="alert">{{ error() }}</div> }
+    @if (aviso()) { <div class="alerta alerta-ok" role="status">{{ aviso() }}</div> }
+
+    <section class="tarjeta">
+      <h2>Cliente y lugar</h2>
+      <dl class="datos-lista">
+        <dt>Cliente</dt><dd>{{ d.servicio.clienteNombre }}</dd>
+        <dt>Teléfono</dt>
+        <dd>@if (d.clienteTelefono) { <a [href]="'tel:' + d.clienteTelefono">{{ d.clienteTelefono }}</a> } @else { — }</dd>
+        <dt>Dirección</dt><dd>{{ d.servicio.direccion }}</dd>
+        <dt>{{ d.servicio.tipo === 'VISITA' ? 'Qué revisar o medir' : 'Trabajo' }}</dt><dd>{{ d.servicio.descripcion ?? '—' }}</dd>
+      </dl>
+    </section>
+
+    @if (d.servicio.estado === 'PROGRAMADO' || d.servicio.estado === 'EN_PROCESO') {
+      <form class="tarjeta" (ngSubmit)="guardarInforme()">
+        <h2>Informe técnico</h2>
+        <div class="campo">
+          <label for="actividades">Actividades realizadas <span class="req">*</span></label>
+          <textarea id="actividades" name="actividades" rows="3" maxlength="1000" [(ngModel)]="informe.actividades"
+                    [class.invalido]="errores()['actividades']"></textarea>
+        </div>
+        <div class="campo">
+          <label for="datosLugar">Datos del lugar @if (d.servicio.tipo === 'VISITA') { <span class="req">*</span> }</label>
+          <textarea id="datosLugar" name="datosLugar" rows="3" maxlength="1000" [(ngModel)]="informe.datosLugar"
+                    placeholder="Medidas, recorridos de tubería, altura, tipo de pared, puntos de energía..."
+                    [class.invalido]="errores()['datosLugar']"></textarea>
+        </div>
+        <div class="campo">
+          <label for="observaciones">Observaciones</label>
+          <textarea id="observaciones" name="observaciones" rows="2" maxlength="1000" [(ngModel)]="informe.observaciones"></textarea>
+        </div>
+
+        <h3 class="subtitulo">Materiales {{ d.servicio.tipo === 'VISITA' ? 'estimados para la cotización' : 'utilizados' }}</h3>
+        @for (m of materiales(); track $index; let i = $index) {
+          <div class="material">
+            <div class="buscador">
+              <input [name]="'mdesc' + i" placeholder="Buscar en catálogo o escribir" maxlength="150" autocomplete="off"
+                     [value]="m.descripcion" (input)="escribirMaterial(m, $any($event.target).value)" (blur)="cerrarSugerencias(m)" />
+              @if (m.sugerencias?.length) {
+                <div class="sugerencias">
+                  @for (p of m.sugerencias; track p.id) {
+                    <div (mousedown)="$event.preventDefault(); elegirProducto(m, p)">
+                      <strong>{{ p.nombre }}</strong><small>{{ p.proveedor }} · {{ p.unidad }}</small>
+                    </div>
+                  }
+                </div>
+              }
+              @if (m.productoId) { <div class="meta-linea">Del catálogo</div> }
+            </div>
+            <input class="num" [name]="'mcant' + i" inputmode="decimal" [(ngModel)]="m.cantidad" aria-label="Cantidad" />
+            <input [name]="'mund' + i" maxlength="10" [(ngModel)]="m.unidad" [readOnly]="!!m.productoId" aria-label="Unidad" />
+            <button type="button" class="btn-texto" (click)="quitarMaterial(m)">Quitar</button>
+          </div>
+        }
+        <button class="btn btn-chico" type="button" (click)="agregarMaterial()">Agregar material</button>
+
+        <div class="pie-form-izq">
+          <button class="btn btn-primario" type="submit" [disabled]="ocupado()">Guardar informe</button>
+        </div>
+      </form>
+
+      <section class="tarjeta">
+        <h2>Fotos <span class="nota">Al menos una. JPG, PNG o WEBP, máximo 5 MB</span></h2>
+        <div class="galeria">
+          @for (f of d.informe?.fotos ?? []; track f.id) {
+            <div class="foto">
+              <img [src]="urlFotos + '/' + f.id" [alt]="f.nombre" />
+              <button type="button" class="btn-texto" (click)="borrarFoto(f.id)">Quitar</button>
+            </div>
+          }
+        </div>
+        <label class="btn btn-bloque subir-foto" [class.deshabilitado]="subiendo()">
+          {{ subiendo() ? 'Subiendo...' : 'Tomar o elegir foto' }}
+          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" (change)="subirFoto($event)" hidden />
+        </label>
+        @if (errores()['fotos']; as m) { <div class="msg-error">{{ m }}</div> }
+      </section>
+
+      <section class="tarjeta">
+        <h2>Equipos retirados <span class="nota">Acta de retiro: cuando te llevas un equipo del cliente</span></h2>
+        <app-actas-lista [actas]="d.actas" modo="tecnico" [servicioId]="d.servicio.id" [puedeRegistrar]="true"
+                         (cambio)="actualizarActas($event)" />
+      </section>
+
+      <button class="btn btn-primario btn-bloque" type="button" [disabled]="ocupado()" (click)="finalizar()">Finalizar orden</button>
+      <p class="ayuda">Al finalizar se guarda el informe. Después ya no se puede modificar.</p>
+    }
+
+    @if (d.servicio.estado === 'FINALIZADO') {
+      <section class="tarjeta">
+        <h2>Informe registrado</h2>
+        <app-informe-vista [informe]="d.informe" [urlFotos]="urlFotos" [esVisita]="d.servicio.tipo === 'VISITA'" />
+      </section>
+      @if (d.actas.length) {
+        <section class="tarjeta">
+          <h2>Equipos retirados</h2>
+          <app-actas-lista [actas]="d.actas" modo="tecnico" [servicioId]="d.servicio.id" />
+        </section>
+      }
+    }
+  </div>
+} @else {
+  <header class="cabecera"><div><h1>Orden</h1></div></header>
+  <div class="pagina">
+    @if (error()) {
+      <div class="alerta alerta-error">{{ error() }}</div>
+      <a class="btn" routerLink="/intranet/tecnico">Mis órdenes</a>
+    } @else { <p class="ayuda">Cargando...</p> }
+  </div>
+}

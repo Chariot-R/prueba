@@ -9,6 +9,9 @@
 </header>
 
 <div class="pagina">
+  <!-- Página principal de Ventas: avisos de clientes y técnicos sin leer -->
+  @if (esVentas) { <app-novedades [resumen]="true" /> }
+
   <form class="tarjeta filtros" (ngSubmit)="filtrar()">
     <div class="campo">
       <label for="texto">Buscar</label>

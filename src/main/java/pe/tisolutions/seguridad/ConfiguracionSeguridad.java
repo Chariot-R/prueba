@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -80,9 +81,17 @@ public class ConfiguracionSeguridad {
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/api/intranet/auth/login", "/api/intranet/auth/yo").permitAll()
                 .requestMatchers("/api/intranet/admin/**").hasRole(Rol.ADMINISTRADOR)
+                // El técnico busca en el catálogo al registrar los materiales de su informe
+                .requestMatchers(HttpMethod.GET, "/api/intranet/catalogo/productos").hasAnyRole(Rol.VENTAS, Rol.ADMINISTRADOR, Rol.TECNICO)
                 .requestMatchers("/api/intranet/tecnico/**").hasRole(Rol.TECNICO)
-                .requestMatchers("/api/intranet/cotizaciones/**", "/api/intranet/catalogo/**")
+                .requestMatchers("/api/intranet/cotizaciones/**", "/api/intranet/catalogo/**",
+                                 "/api/intranet/productos/**", "/api/intranet/proveedores/**",
+                                 "/api/intranet/servicios/**", "/api/intranet/compras/**",
+                                 "/api/intranet/notificaciones/**")
                     .hasAnyRole(Rol.VENTAS, Rol.ADMINISTRADOR)
+                // Ver técnicos: Ventas y Administrador (para programar). Crearlos o editarlos: solo Administrador
+                .requestMatchers(HttpMethod.GET, "/api/intranet/tecnicos/**").hasAnyRole(Rol.VENTAS, Rol.ADMINISTRADOR)
+                .requestMatchers("/api/intranet/tecnicos/**").hasRole(Rol.ADMINISTRADOR)
                 .anyRequest().authenticated())
             .addFilterAfter(new FiltroCambioPassword(), AuthorizationFilter.class);
         return http.build();
