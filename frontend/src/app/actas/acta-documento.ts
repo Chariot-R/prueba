@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { errorApi } from '../core/errores';
 import { CodigoPipe, FechaHoraPipe } from '../core/formato';
@@ -115,6 +115,7 @@ export class ActaDocumento implements OnInit {
   private readonly ruta = inject(ActivatedRoute);
   private readonly sesion = inject(SesionService);
   private readonly location = inject(Location);
+  private readonly router = inject(Router);
   readonly id = input.required<string>();
 
   protected a = signal<Acta | null>(null);
@@ -138,7 +139,22 @@ export class ActaDocumento implements OnInit {
     window.print();
   }
 
+  /**
+   * Si se llegó desde otra pantalla de la app, regresa a ella. Si el acta se abrió en una pestaña nueva
+   * (o se recargó), no hay a dónde regresar: lleva a la orden del servicio, o a Mi cuenta si es el cliente.
+   */
   protected volver() {
-    this.location.back();
+    if ((history.state?.navigationId ?? 1) > 1) {
+      this.location.back();
+      return;
+    }
+    const servicioId = this.a()?.servicioId;
+    if (this.ruta.snapshot.data['zona'] === 'cliente' || !servicioId) {
+      this.router.navigateByUrl(this.ruta.snapshot.data['zona'] === 'cliente' ? '/mi-cuenta' : '/intranet');
+    } else if (this.sesion.personal()?.rol === 'TECNICO') {
+      this.router.navigate(['/intranet/tecnico', servicioId]);
+    } else {
+      this.router.navigate(['/intranet/servicios', servicioId]);
+    }
   }
 }
