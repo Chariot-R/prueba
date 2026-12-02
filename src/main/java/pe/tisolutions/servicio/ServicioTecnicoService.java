@@ -25,7 +25,7 @@ public class ServicioTecnicoService {
 
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("dd/MM HH:mm");
     private static final EnumSet<EstadoServicio> ACTIVOS =
-            EnumSet.of(EstadoServicio.PENDIENTE, EstadoServicio.PROGRAMADO, EstadoServicio.EN_PROCESO);
+            EnumSet.of(EstadoServicio.PENDIENTE, EstadoServicio.PROGRAMADO);
 
     private final ServicioTecnicoRepository servicios;
     private final TecnicoRepository tecnicos;
@@ -177,10 +177,9 @@ public class ServicioTecnicoService {
         Cotizacion c = s.getCotizacion();
         Tecnico t = s.getTecnico();
         return new ServicioFila(s.getId(), s.getTipo().name(), s.getEtiqueta(), s.getEstado().name(),
-                s.getEstado().getEtiqueta(), s.isConfirmado(), c.getId(), c.getCodigoCompleto(),
+                s.getEstado().getEtiqueta(), c.getId(), c.getCodigoCompleto(),
                 c.getCliente().getNombreRazonSocial(), t == null ? null : t.getId(), t == null ? null : t.getNombre(),
-                s.getFechaProgramada(), s.getFechaEstimadaFin(), s.getDireccion(), s.getDescripcion(),
-                s.getAprobadoCliente(), s.getConfirmadoCliente());
+                s.getFechaProgramada(), s.getFechaEstimadaFin(), s.getDireccion(), s.getDescripcion());
     }
 
     static ServicioDetalle detalle(ServicioTecnico s) {
@@ -195,19 +194,7 @@ public class ServicioTecnicoService {
                         m.getProducto() == null ? null : m.getProducto().getPrecio())).toList(),
                 i.getFotos().stream().map(f -> new FotoDto(f.getId(), f.getNombreOriginal(), f.getFecha())).toList());
         return new ServicioDetalle(fila(s), cl.getDocumento(), cl.getTelefono(), cl.getEmail(), s.getMotivoReprogramacion(),
-                s.getMotivoAnulacion(), s.getFechaCreacion(), s.getFechaInicioReal(), s.getFechaFinReal(),
-                s.getFilaVersion(), informe, disponibilidad(s),
-                s.getActas().stream().map(a -> ActaEquipoService.dto(a, true)).toList());
-    }
-
-    /** Lo que indicó el cliente (null si todavía no la registró). */
-    public static DisponibilidadCliente disponibilidad(ServicioTecnico s) {
-        if (s.getDispFecha() == null) {
-            return null;
-        }
-        return new DisponibilidadCliente(
-                s.getDispDias() == null || s.getDispDias().isBlank() ? List.of() : List.of(s.getDispDias().split(",")),
-                s.getDispFranja(), s.getDireccion(), s.getContactoLugar(), s.getTelefonoLugar(), s.getNotaCliente(),
-                s.getDispFecha());
+                s.getMotivoAnulacion(), s.getFechaCreacion(), s.getFechaFinReal(), s.getFilaVersion(), informe,
+                s.getActas().stream().map(ActaEquipoService::dto).toList());
     }
 }

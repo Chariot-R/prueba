@@ -67,9 +67,8 @@ import { SesionService } from '../core/sesion.service';
         <section>
           <h2>Seguimiento del equipo</h2>
           <table class="acta-tabla">
-            <tr><th>Estado actual</th><td colspan="3"><strong>{{ a.estadoEtiqueta }}</strong>@if (a.nota) { · {{ a.nota }} }</td></tr>
-            <tr><th>En taller</th><td>{{ a.fechaTaller | fechaHora }}</td><th>Enviado a garantía</th><td>{{ a.fechaGarantia | fechaHora }}</td></tr>
-            <tr><th>Listo</th><td>{{ a.fechaListo | fechaHora }}</td><th>Devuelto</th><td>{{ a.fechaDevolucion | fechaHora }}</td></tr>
+            <tr><th>Estado actual</th><td colspan="3"><strong>{{ a.estadoEtiqueta }}</strong></td></tr>
+            <tr><th>Retirado</th><td>{{ a.fechaRetiro | fechaHora }}</td><th>Devuelto</th><td>{{ a.fechaDevolucion | fechaHora }}</td></tr>
             @if (a.observacionDevolucion) { <tr><th>Devolución</th><td colspan="3">{{ a.observacionDevolucion }}</td></tr> }
           </table>
         </section>
@@ -78,9 +77,7 @@ import { SesionService } from '../core/sesion.service';
           <div class="acta-firma">
             <div class="acta-firma-titulo">Entrega el equipo (cliente)</div>
             <div>{{ a.clienteNombre }}</div>
-            <div class="acta-firma-estado">
-              {{ a.confirmadoRetiro ? 'Conformidad registrada en su cuenta el ' + (a.confirmadoRetiro | fechaHora) : 'Conformidad pendiente' }}
-            </div>
+            <div class="acta-firma-estado">Firma y DNI: ______________________</div>
           </div>
           <div class="acta-firma">
             <div class="acta-firma-titulo">Recibe el equipo (TI Solutions)</div>
@@ -91,9 +88,7 @@ import { SesionService } from '../core/sesion.service';
             <div class="acta-firma">
               <div class="acta-firma-titulo">Devolución recibida (cliente)</div>
               <div>{{ a.clienteNombre }}</div>
-              <div class="acta-firma-estado">
-                {{ a.confirmadoDevolucion ? 'Conformidad registrada en su cuenta el ' + (a.confirmadoDevolucion | fechaHora) : 'Conformidad pendiente' }}
-              </div>
+              <div class="acta-firma-estado">Firma y DNI: ______________________</div>
             </div>
           }
         </section>

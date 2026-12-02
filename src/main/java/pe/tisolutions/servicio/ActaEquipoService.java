@@ -20,8 +20,8 @@ import java.util.Objects;
 /**
  * Acta de retiro de equipo (AR-001).
  *  - El TÉCNICO la registra en su orden cuando se lleva un equipo del cliente al taller.
- *  - VENTAS / ADMINISTRADOR siguen el equipo: en taller -> en garantía (si aplica) -> listo -> devuelto.
- *  - El CLIENTE confirma la entrega y la devolución, y puede imprimir el acta o guardarla en PDF.
+ *  - VENTAS / ADMINISTRADOR registran la devolución (qué se hizo y quién lo entregó).
+ *  - El CLIENTE la ve en su cuenta y puede imprimirla o guardarla en PDF.
  */
 @Service
 public class ActaEquipoService {
@@ -99,7 +99,7 @@ public class ActaEquipoService {
         ServicioTecnico s = ordenMia(servicioId, yo());
         ActaEquipo a = s.getActas().stream().filter(x -> x.getId().equals(actaId)).findFirst()
                 .orElseThrow(() -> new RecursoNoEncontradoException("El acta no existe."));
-        if (s.getEstado() != EstadoServicio.EN_PROCESO || a.getEstado() != EstadoActa.RETIRADO) {
+        if (s.getEstado() != EstadoServicio.PROGRAMADO || a.getEstado() != EstadoActa.RETIRADO) {
             throw new ReglaNegocioException("La orden ya terminó o el equipo ya fue devuelto; el acta ya no se puede quitar.");
         }
         s.getActas().remove(a);
@@ -112,7 +112,7 @@ public class ActaEquipoService {
     public ActaDto delTecnico(Integer actaId) {
         ActaEquipo a = buscar(actaId);
         ordenMia(a.getServicio().getId(), yo());
-        return dto(a, false);
+        return dto(a);
     }
 
     // =====================================================================
@@ -121,7 +121,7 @@ public class ActaEquipoService {
 
     @Transactional(readOnly = true)
     public ActaDto paraIntranet(Integer actaId) {
-        return dto(buscar(actaId), true);
+        return dto(buscar(actaId));
     }
 
     @Transactional
@@ -137,7 +137,7 @@ public class ActaEquipoService {
         }
         a.devolver(obs);
         actas.saveAndFlush(a);
-        return dto(a, true);
+        return dto(a);
     }
 
     // =====================================================================
@@ -146,7 +146,7 @@ public class ActaEquipoService {
 
     @Transactional(readOnly = true)
     public ActaDto delCliente(Integer clienteId, Integer actaId) {
-        return dto(deCliente(clienteId, actaId), false);
+        return dto(deCliente(clienteId, actaId));
     }
 
     // =====================================================================
@@ -216,19 +216,15 @@ public class ActaEquipoService {
     //  APOYO
     // =====================================================================
 
-    public static ActaDto dto(ActaEquipo a, boolean conSiguientes) {
+    public static ActaDto dto(ActaEquipo a) {
         ServicioTecnico s = a.getServicio();
         Cliente c = s.getCotizacion().getCliente();
-        List<OpcionEstado> siguientes = !conSiguientes ? List.of() : a.getEstado().siguientes().stream()
-                .filter(e -> e != EstadoActa.EN_GARANTIA || a.isAplicaGarantia())
-                .sorted().map(e -> new OpcionEstado(e.name(), e.getEtiqueta())).toList();
         return new ActaDto(a.getId(), a.getCodigo(), s.getId(), s.getEtiqueta(), s.getCotizacion().getCodigoCompleto(),
                 c.getNombreRazonSocial(), c.getDocumento(), c.getTelefono(), s.getDireccion(), a.getTecnico().getNombre(),
                 a.getProducto() == null ? null : a.getProducto().getId(), a.getDescripcion(), a.getMarca(), a.getModelo(),
                 a.getSerie(), a.getEstadoFisico(), a.getAccesorios(), a.getFalla(), a.isAplicaGarantia(),
-                a.getGarantiaDetalle(), a.getEstado().name(), a.getEstado().getEtiqueta(), a.getNota(),
-                a.getFechaRetiro(), a.getConfirmadoRetiro(), a.getFechaTaller(), a.getFechaGarantia(), a.getFechaListo(),
-                a.getFechaDevolucion(), a.getObservacionDevolucion(), a.getConfirmadoDevolucion(), siguientes);
+                a.getGarantiaDetalle(), a.getEstado().name(), a.getEstado().getEtiqueta(),
+                a.getFechaRetiro(), a.getFechaDevolucion(), a.getObservacionDevolucion());
     }
 
     private ActaEquipo buscar(Integer id) {

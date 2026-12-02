@@ -231,16 +231,6 @@ export interface MiCuenta {
   }[];
 }
 
-/** Cuándo y dónde puede el cliente recibir al técnico. dias: LUN..SAB o CUANTO_ANTES. */
-export interface DisponibilidadCliente {
-  dias: string[];
-  franja: 'MANANA' | 'TARDE' | 'CUALQUIERA';
-  direccion: string;
-  contacto: string;
-  telefono: string;
-  nota: string | null;
-  fecha: string | null;
-}
 
 /** Mensaje de la conversación cliente - Ventas sobre una cotización. */
 export interface Comentario {
@@ -293,10 +283,6 @@ export interface CotizacionPortal {
   comentarios: Comentario[];
   puedeResponder: boolean;
   puedeComentar: boolean;
-  /** "Requiere visita técnica": el cliente la ve como cotización preliminar. */
-  preliminar: boolean;
-  /** Hay una visita técnica esperando el visto bueno del cliente. */
-  visitaPorAprobar: boolean;
 }
 
 export interface ServicioPortal {
@@ -309,13 +295,9 @@ export interface ServicioPortal {
   direccion: string | null;
   fechaProgramada: string | null;
   fechaEstimadaFin: string | null;
-  inicioReal: string | null;
   finReal: string | null;
   tecnico: string | null;
   cotizacion: string;
-  aprobadoCliente: string | null;
-  disponibilidad: DisponibilidadCliente | null;
-  confirmadoCliente: string | null;
   actas: Acta[];
   informe: {
     actividades: string | null;
@@ -383,9 +365,8 @@ export interface ServicioFila {
   id: number;
   tipo: 'VISITA' | 'INSTALACION';
   tipoEtiqueta: string;
-  estado: 'PENDIENTE' | 'PROGRAMADO' | 'EN_PROCESO' | 'FINALIZADO' | 'ANULADO';
+  estado: 'PENDIENTE' | 'PROGRAMADO' | 'FINALIZADO' | 'ANULADO';
   estadoEtiqueta: string;
-  confirmado: boolean;
   cotizacionId: number;
   cotizacionCodigo: string;
   clienteNombre: string;
@@ -395,10 +376,6 @@ export interface ServicioFila {
   fin: string | null;
   direccion: string | null;
   descripcion: string | null;
-  /** Cuándo el cliente dio su visto bueno a la visita (null = todavía no). */
-  aprobadoCliente: string | null;
-  /** Cuándo el cliente confirmó la fecha programada (null = todavía no). */
-  confirmadoCliente: string | null;
 }
 
 export interface MaterialInforme {
@@ -433,15 +410,13 @@ export interface ServicioDetalle {
   motivoReprogramacion: string | null;
   motivoAnulacion: string | null;
   fechaCreacion: string;
-  inicioReal: string | null;
   finReal: string | null;
   filaVersion: number;
   informe: InformeTecnico | null;
-  disponibilidad: DisponibilidadCliente | null;
   actas: Acta[];
 }
 
-/** Acta de retiro de equipo (AR-001): el técnico se lleva un equipo del cliente al taller. */
+/** Acta de retiro de equipo (AR-001): el técnico se lleva un equipo del cliente para cambiarlo o repararlo. */
 export interface Acta {
   id: number;
   codigo: string;
@@ -463,18 +438,11 @@ export interface Acta {
   falla: string;
   aplicaGarantia: boolean;
   garantiaDetalle: string;
-  estado: 'RETIRADO' | 'EN_TALLER' | 'EN_GARANTIA' | 'LISTO' | 'DEVUELTO';
+  estado: 'RETIRADO' | 'DEVUELTO';
   estadoEtiqueta: string;
-  nota: string | null;
   fechaRetiro: string;
-  confirmadoRetiro: string | null;
-  fechaTaller: string | null;
-  fechaGarantia: string | null;
-  fechaListo: string | null;
   fechaDevolucion: string | null;
   observacionDevolucion: string | null;
-  confirmadoDevolucion: string | null;
-  siguientes: { valor: string; etiqueta: string }[];
 }
 
 export interface TecnicoFila {
@@ -548,7 +516,6 @@ export interface OrdenCompra {
   comprobante: string | null;
   nota: string | null;
   fechaCreacion: string;
-  fechaPedido: string | null;
   fechaRecepcion: string | null;
   lineas: LineaOrdenCompra[];
 }

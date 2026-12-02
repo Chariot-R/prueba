@@ -83,7 +83,6 @@ dialog.dialogo-ancho { width: min(620px, 94vw); }
 .filtros-servicios { grid-template-columns: 1fr 1fr auto; max-width: 640px; }
 .estado-serv-pendiente { background: #f8ebc4; color: #713f12; }
 .estado-serv-programado { background: #dbe6fb; color: #1e3a8a; }
-.estado-serv-en_proceso { background: #fde4d0; color: #7c2d12; }
 .estado-serv-finalizado { background: #d6f0df; color: #14532d; }
 .estado-serv-anulado { background: #e5e8ec; color: #374151; text-decoration: line-through; }
 .estado-requiere-visita { background: #fde4d0; color: #7c2d12; }

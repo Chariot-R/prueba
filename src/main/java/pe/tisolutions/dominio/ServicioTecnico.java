@@ -46,9 +46,6 @@ public class ServicioTecnico {
     @Column(nullable = false, length = 15)
     private EstadoServicio estado = EstadoServicio.PENDIENTE;
 
-    @Column(nullable = false)
-    private boolean confirmado;
-
     @Column(name = "motivo_reprogramacion", length = 300)
     private String motivoReprogramacion;
 
@@ -58,40 +55,8 @@ public class ServicioTecnico {
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion = LocalDateTime.now();
 
-    @Column(name = "fecha_inicio_real")
-    private LocalDateTime fechaInicioReal;
-
     @Column(name = "fecha_fin_real")
     private LocalDateTime fechaFinReal;
-
-    // ---- Columnas del proceso anterior (aprobación de visita, disponibilidad y confirmación del cliente).
-    //      Desde el 01/12/2026 ya no se llenan: la fecha se acuerda por teléfono. Se conservan para no perder datos antiguos. ----
-    /** Cuándo el cliente dio su visto bueno a la visita técnica (solo datos antiguos). */
-    @Column(name = "aprobado_cliente")
-    private LocalDateTime aprobadoCliente;
-
-    // Disponibilidad que indicaba el cliente (solo datos antiguos)
-    @Column(name = "disp_dias", length = 40)
-    private String dispDias;
-
-    @Column(name = "disp_franja", length = 12)
-    private String dispFranja;
-
-    @Column(name = "contacto_lugar", length = 100)
-    private String contactoLugar;
-
-    @Column(name = "telefono_lugar", length = 15)
-    private String telefonoLugar;
-
-    @Column(name = "nota_cliente", length = 300)
-    private String notaCliente;
-
-    @Column(name = "disp_fecha")
-    private LocalDateTime dispFecha;
-
-    /** El cliente confirmó la fecha programada (solo datos antiguos). */
-    @Column(name = "confirmado_cliente")
-    private LocalDateTime confirmadoCliente;
 
     /** Detecta cuando dos personas modifican el mismo servicio a la vez. */
     @Version
@@ -123,11 +88,6 @@ public class ServicioTecnico {
         this.direccion = direccion;
         if (motivo != null) this.motivoReprogramacion = motivo;
         this.estado = EstadoServicio.PROGRAMADO;
-    }
-
-    public void iniciar() {
-        this.estado = EstadoServicio.EN_PROCESO;
-        this.fechaInicioReal = LocalDateTime.now();
     }
 
     public void finalizar() {
@@ -170,20 +130,10 @@ public class ServicioTecnico {
     public LocalDateTime getFechaProgramada() { return fechaProgramada; }
     public LocalDateTime getFechaEstimadaFin() { return fechaEstimadaFin; }
     public EstadoServicio getEstado() { return estado; }
-    public boolean isConfirmado() { return confirmado; }
     public String getMotivoReprogramacion() { return motivoReprogramacion; }
     public String getMotivoAnulacion() { return motivoAnulacion; }
     public LocalDateTime getFechaCreacion() { return fechaCreacion; }
-    public LocalDateTime getFechaInicioReal() { return fechaInicioReal; }
     public LocalDateTime getFechaFinReal() { return fechaFinReal; }
-    public LocalDateTime getAprobadoCliente() { return aprobadoCliente; }
-    public String getDispDias() { return dispDias; }
-    public String getDispFranja() { return dispFranja; }
-    public String getContactoLugar() { return contactoLugar; }
-    public String getTelefonoLugar() { return telefonoLugar; }
-    public String getNotaCliente() { return notaCliente; }
-    public LocalDateTime getDispFecha() { return dispFecha; }
-    public LocalDateTime getConfirmadoCliente() { return confirmadoCliente; }
     public Integer getFilaVersion() { return filaVersion; }
     public InformeTecnico getInforme() { return informe; }
     public java.util.List<ActaEquipo> getActas() { return actas; }

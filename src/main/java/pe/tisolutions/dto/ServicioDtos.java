@@ -11,25 +11,15 @@ public final class ServicioDtos {
     }
 
     public record ServicioFila(Integer id, String tipo, String tipoEtiqueta, String estado, String estadoEtiqueta,
-                               boolean confirmado, Integer cotizacionId, String cotizacionCodigo, String clienteNombre,
+                               Integer cotizacionId, String cotizacionCodigo, String clienteNombre,
                                Integer tecnicoId, String tecnicoNombre, LocalDateTime inicio, LocalDateTime fin,
-                               String direccion, String descripcion, LocalDateTime aprobadoCliente,
-                               LocalDateTime confirmadoCliente) {
-    }
-
-    /**
-     * Disponibilidad que indicó el cliente. dias: LUN..DOM o CUANTO_ANTES; franja: MANANA, TARDE o CUALQUIERA.
-     * Se usa tanto para recibirla del cliente como para mostrarla a Ventas y al técnico.
-     */
-    public record DisponibilidadCliente(List<String> dias, String franja, String direccion, String contacto,
-                                        String telefono, String nota, LocalDateTime fecha) {
+                               String direccion, String descripcion) {
     }
 
     public record ServicioDetalle(ServicioFila servicio, String clienteDocumento, String clienteTelefono,
                                   String clienteEmail, String motivoReprogramacion, String motivoAnulacion,
-                                  LocalDateTime fechaCreacion, LocalDateTime inicioReal, LocalDateTime finReal,
-                                  Integer filaVersion, InformeDto informe, DisponibilidadCliente disponibilidad,
-                                  List<ActaDtos.ActaDto> actas) {
+                                  LocalDateTime fechaCreacion, LocalDateTime finReal,
+                                  Integer filaVersion, InformeDto informe, List<ActaDtos.ActaDto> actas) {
     }
 
     public record InformeDto(String actividades, String datosLugar, String observaciones, LocalDateTime fechaRegistro,

@@ -10,14 +10,16 @@ import pe.tisolutions.repositorio.*;
 import pe.tisolutions.seguridad.UsuarioActual;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Lo que hace el técnico desde su celular (HU-07, HU-08): ver sus órdenes, registrar el informe
  * (actividades, datos del lugar, materiales, observaciones), subir fotos y finalizar.
- * No hay pasos de "confirmar" ni "iniciar": la orden pasa a "En proceso" sola cuando el técnico
- * empieza a registrar el informe o las fotos.
+ * No hay pasos de "confirmar" ni "iniciar": desde el día de la cita el técnico llena el informe,
+ * sube fotos y finaliza. Antes de ese día la orden solo se puede ver.
  * Cada técnico solo ve y modifica SUS órdenes.
  */
 @Service
@@ -198,18 +200,22 @@ public class OrdenesTecnicoService {
     }
 
     /**
-     * El técnico trabaja la orden el día de la cita: si todavía estaba "Programada", empieza aquí
-     * (queda la hora real de inicio). Lo demás (pendiente, finalizada) no se puede tocar.
+     * El técnico trabaja la orden desde el día de la cita: así no se puede cerrar una visita sin haber ido.
+     * Solo una orden "Programada" se trabaja (pendiente o finalizada no se tocan).
      */
     static void enCurso(ServicioTecnico s, String accion) {
-        if (s.getEstado() == EstadoServicio.PROGRAMADO) {
-            s.iniciar();
-        }
-        if (s.getEstado() != EstadoServicio.EN_PROCESO) {
+        if (s.getEstado() != EstadoServicio.PROGRAMADO) {
             throw new ReglaNegocioException("No se puede " + accion + " la orden: su estado es \""
                     + s.getEstado().getEtiqueta() + "\".");
         }
+        LocalDate dia = s.getFechaProgramada().toLocalDate();
+        if (LocalDate.now().isBefore(dia)) {
+            throw new ReglaNegocioException("La orden está programada para el " + dia.format(DIA)
+                    + ": podrás llenar el informe y finalizarla desde ese día.");
+        }
     }
+
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private static void largo(String valor, String campo, List<ErrorCampo> e) {
         if (valor != null && valor.length() > 1000) e.add(new ErrorCampo(campo, "Máximo 1000 caracteres."));

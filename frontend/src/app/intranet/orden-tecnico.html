@@ -25,7 +25,13 @@
       </dl>
     </section>
 
-    @if (d.servicio.estado === 'PROGRAMADO' || d.servicio.estado === 'EN_PROCESO') {
+    @if (d.servicio.estado === 'PROGRAMADO' && !yaEsElDia()) {
+      <div class="alerta alerta-aviso" role="status">
+        Esta orden es para el {{ d.servicio.inicio | fechaHora }}. Desde ese día podrás llenar el informe, subir fotos y finalizarla.
+      </div>
+    }
+
+    @if (d.servicio.estado === 'PROGRAMADO' && yaEsElDia()) {
       <form class="tarjeta" (ngSubmit)="guardarInforme()">
         <h2>Informe técnico</h2>
         <div class="campo">

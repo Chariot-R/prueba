@@ -11,9 +11,6 @@ import { Acta, ProductoOpcion, ServicioDetalle } from '../core/modelos';
 export function claseActa(estado: Acta['estado']): string {
   const clases: Record<Acta['estado'], string> = {
     RETIRADO: 'estado-aviso',
-    EN_TALLER: 'estado-emitida',
-    EN_GARANTIA: 'estado-reemplazada',
-    LISTO: 'estado-aceptada',
     DEVUELTO: 'estado-borrador',
   };
   return 'estado ' + clases[estado];
@@ -141,7 +138,7 @@ export class ActasLista {
   readonly actas = input.required<Acta[]>();
   readonly modo = input.required<'tecnico' | 'intranet' | 'cliente'>();
   readonly servicioId = input<number>(0);
-  /** Técnico con la orden en proceso: puede registrar y quitar actas. */
+  /** Técnico con su orden abierta (desde el día de la cita): puede registrar y quitar actas. */
   readonly puedeRegistrar = input(false);
   /** Avisa al padre con la lista actualizada. */
   readonly cambio = output<Acta[]>();
@@ -154,7 +151,7 @@ export class ActasLista {
   protected sugerencias = signal<ProductoOpcion[]>([]);
   protected f: Formulario = { ...VACIO };
   /** Nota de devolución que Ventas está escribiendo en cada acta. */
-  protected edicion: Record<number, { estado: string; nota: string }> = {};
+  protected edicion: Record<number, { nota: string }> = {};
   private temporizador: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -163,7 +160,7 @@ export class ActasLista {
 
   private usar(lista: Acta[]) {
     this.lista.set(lista);
-    for (const a of lista) this.edicion[a.id] ??= { estado: '', nota: '' };
+    for (const a of lista) this.edicion[a.id] ??= { nota: '' };
   }
 
   protected clase(estado: Acta['estado']) {
@@ -176,7 +173,7 @@ export class ActasLista {
   }
 
   private reemplazar(a: Acta) {
-    this.edicion[a.id] = { estado: '', nota: '' };
+    this.edicion[a.id] = { nota: '' };
     this.publicar(this.lista().map((x) => (x.id === a.id ? a : x)));
   }
 

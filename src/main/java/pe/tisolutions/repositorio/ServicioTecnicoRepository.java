@@ -46,8 +46,7 @@ public interface ServicioTecnicoRepository extends JpaRepository<ServicioTecnico
               and (:tecnicoId is null or s.tecnico.id = :tecnicoId)
               and (:cotizacionId is null or c.id = :cotizacionId)
               and (:incluirCerrados = true or s.estado in (pe.tisolutions.dominio.EstadoServicio.PENDIENTE,
-                                                          pe.tisolutions.dominio.EstadoServicio.PROGRAMADO,
-                                                          pe.tisolutions.dominio.EstadoServicio.EN_PROCESO))
+                                                          pe.tisolutions.dominio.EstadoServicio.PROGRAMADO))
             order by case when s.fechaProgramada is null then 0 else 1 end, s.fechaProgramada, s.id
             """)
     List<ServicioTecnico> buscar(@Param("estado") EstadoServicio estado, @Param("tipo") TipoServicio tipo,
@@ -59,7 +58,7 @@ public interface ServicioTecnicoRepository extends JpaRepository<ServicioTecnico
             select s from ServicioTecnico s
             where s.tecnico.id = :tecnicoId
               and s.id <> :excluirId
-              and s.estado in (pe.tisolutions.dominio.EstadoServicio.PROGRAMADO, pe.tisolutions.dominio.EstadoServicio.EN_PROCESO)
+              and s.estado = pe.tisolutions.dominio.EstadoServicio.PROGRAMADO
               and s.fechaProgramada < :fin and s.fechaEstimadaFin > :inicio
             order by s.fechaProgramada
             """)

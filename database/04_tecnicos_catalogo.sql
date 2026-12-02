@@ -45,9 +45,7 @@ IF COL_LENGTH('servicio_tecnico', 'tipo') IS NULL
                           CONSTRAINT ck_serv_tipo CHECK (tipo IN ('VISITA','INSTALACION')),
         descripcion       VARCHAR(300) NULL,     -- qué hay que hacer o revisar
         direccion         VARCHAR(200) NULL,     -- dónde (la registra Ventas al programar)
-        confirmado        BIT          NOT NULL CONSTRAINT df_serv_confirmado DEFAULT 0,
         fecha_creacion    DATETIME2(0) NOT NULL CONSTRAINT df_serv_creacion DEFAULT SYSDATETIME(),
-        fecha_inicio_real DATETIME2(0) NULL,
         fecha_fin_real    DATETIME2(0) NULL,
         motivo_anulacion  VARCHAR(300) NULL,
         fila_version      INT          NOT NULL CONSTRAINT df_serv_version DEFAULT 0;

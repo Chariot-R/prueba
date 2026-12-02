@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -31,6 +31,15 @@ export class OrdenTecnico implements OnInit {
   readonly id = input.required<string>();
 
   protected d = signal<ServicioDetalle | null>(null);
+  /** El informe se llena desde el día de la cita (el servidor también lo exige). */
+  protected yaEsElDia = computed(() => {
+    const inicio = this.d()?.servicio.inicio;
+    if (!inicio) return false;
+    const hoy = new Date();
+    const dia = inicio.slice(0, 10);
+    const hoyTexto = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+    return hoyTexto >= dia;
+  });
   protected error = signal('');
   protected aviso = signal('');
   protected errores = signal<Record<string, string>>({});

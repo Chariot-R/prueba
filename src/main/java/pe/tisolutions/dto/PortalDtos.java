@@ -62,8 +62,7 @@ public final class PortalDtos {
                                       LocalDateTime fechaEmision, LocalDateTime vence, boolean vencida,
                                       BigDecimal subtotal, BigDecimal igv, BigDecimal total, String observaciones,
                                       String asesor, List<LineaPortalDto> lineas, List<ComentarioDto> comentarios,
-                                      boolean puedeResponder, boolean puedeComentar,
-                                      boolean preliminar, boolean visitaPorAprobar) {
+                                      boolean puedeResponder, boolean puedeComentar) {
     }
 
     public record LineaPortalDto(int nro, String tipo, String descripcion, String unidad, BigDecimal cantidad,
@@ -72,10 +71,9 @@ public final class PortalDtos {
 
     public record ServicioPortalDto(Integer id, String tipo, String tipoEtiqueta, String estado, String estadoEtiqueta,
                                     String descripcion, String direccion, LocalDateTime fechaProgramada,
-                                    LocalDateTime fechaEstimadaFin, LocalDateTime inicioReal, LocalDateTime finReal,
-                                    String tecnico, String cotizacion, LocalDateTime aprobadoCliente,
-                                    InformePortalDto informe, ServicioDtos.DisponibilidadCliente disponibilidad,
-                                    LocalDateTime confirmadoCliente, List<ActaDtos.ActaDto> actas) {
+                                    LocalDateTime fechaEstimadaFin, LocalDateTime finReal,
+                                    String tecnico, String cotizacion, InformePortalDto informe,
+                                    List<ActaDtos.ActaDto> actas) {
     }
 
     public record InformePortalDto(String actividades, String datosLugar, String observaciones, LocalDateTime fecha,

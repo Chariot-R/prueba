@@ -8,10 +8,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class EstadoActaTest {
 
     @Test
-    void noHayEstadosIntermediosQueElegir() {
-        for (EstadoActa e : EstadoActa.values()) {
-            assertTrue(e.siguientes().isEmpty(), e.name());
-        }
+    void soloHayRetiradoYDevuelto() {
+        assertArrayEquals(new EstadoActa[]{EstadoActa.RETIRADO, EstadoActa.DEVUELTO}, EstadoActa.values());
     }
 
     @Test

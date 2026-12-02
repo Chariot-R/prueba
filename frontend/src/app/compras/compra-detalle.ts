@@ -79,7 +79,7 @@ import { CadenaDocumentos } from '../intranet/cadena-documentos';
           </div>
         </section>
 
-        @if (o.estado === 'PENDIENTE' || o.estado === 'PEDIDA') {
+        @if (o.estado === 'PENDIENTE') {
           <section class="tarjeta">
             <h2>Registrar recepción</h2>
             <p class="ayuda">Cuando lleguen los productos, anota la factura o guía del proveedor y la serie de cada equipo

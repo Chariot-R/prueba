@@ -43,9 +43,6 @@ public class OrdenCompra {
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion = LocalDateTime.now();
 
-    @Column(name = "fecha_pedido")
-    private LocalDateTime fechaPedido;
-
     @Column(name = "fecha_recepcion")
     private LocalDateTime fechaRecepcion;
 
@@ -72,7 +69,6 @@ public class OrdenCompra {
     }
 
     public void marcarRecibida(String comprobante, String nota) {
-        if (fechaPedido == null) fechaPedido = LocalDateTime.now();
         estado = EstadoOrdenCompra.RECIBIDA;
         fechaRecepcion = LocalDateTime.now();
         this.comprobante = comprobante;
@@ -96,7 +92,6 @@ public class OrdenCompra {
     public String getComprobante() { return comprobante; }
     public String getNota() { return nota; }
     public LocalDateTime getFechaCreacion() { return fechaCreacion; }
-    public LocalDateTime getFechaPedido() { return fechaPedido; }
     public LocalDateTime getFechaRecepcion() { return fechaRecepcion; }
     public List<OrdenCompraDetalle> getDetalles() { return detalles; }
 }

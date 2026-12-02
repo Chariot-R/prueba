@@ -189,7 +189,7 @@ export class ServicioDetalle implements OnInit, OnChanges {
 
   /** Órdenes de compra todavía no recibidas (por recibir). */
   protected comprasPorRecibir() {
-    return this.compras().filter((o) => o.estado === 'PENDIENTE' || o.estado === 'PEDIDA');
+    return this.compras().filter((o) => o.estado === 'PENDIENTE');
   }
 
   private async cargar() {

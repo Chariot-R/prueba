@@ -215,9 +215,10 @@ public class CotizacionService {
             case ACEPTADA -> {
                 // TO-BE: "Registra la venta y genera orden de servicio"
                 if (!servicios.existsByCotizacionIdAndTipoAndEstadoIn(c.getId(), TipoServicio.INSTALACION,
-                        List.of(EstadoServicio.PENDIENTE, EstadoServicio.PROGRAMADO, EstadoServicio.EN_PROCESO))) {
+                        List.of(EstadoServicio.PENDIENTE, EstadoServicio.PROGRAMADO))) {
+                    String trabajo = c.getSolicitud() == null ? "Instalación" : c.getSolicitud().getCategoria().getEtiqueta();
                     ServicioTecnico inst = new ServicioTecnico(c, TipoServicio.INSTALACION,
-                            "Instalación según cotización " + c.getCodigoCompleto());
+                            trabajo + " según cotización " + c.getCodigoCompleto());
                     inst.sugerirDireccion(direccionDeLaVisita(c));
                     servicios.save(inst);
                 }
@@ -234,10 +235,9 @@ public class CotizacionService {
 
     /** Todos sus servicios (no anulados) son visitas técnicas ya terminadas: no hay trabajo pendiente ni instalación. */
     private boolean soloVisitasTerminadas(Cotizacion c) {
-        List<EstadoServicio> vivos = List.of(EstadoServicio.PENDIENTE, EstadoServicio.PROGRAMADO,
-                EstadoServicio.EN_PROCESO, EstadoServicio.FINALIZADO);
+        List<EstadoServicio> vivos = List.of(EstadoServicio.PENDIENTE, EstadoServicio.PROGRAMADO, EstadoServicio.FINALIZADO);
         return !servicios.existsByCotizacionIdAndTipoAndEstadoIn(c.getId(), TipoServicio.INSTALACION, vivos)
-                && !servicios.existsByCotizacionIdAndTipoAndEstadoIn(c.getId(), TipoServicio.VISITA, vivos.subList(0, 3));
+                && !servicios.existsByCotizacionIdAndTipoAndEstadoIn(c.getId(), TipoServicio.VISITA, vivos.subList(0, 2));
     }
 
     /** Equipos retirados en los servicios de esta cotización que aún no vuelven al cliente. */

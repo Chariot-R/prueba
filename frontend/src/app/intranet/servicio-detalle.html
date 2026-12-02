@@ -44,7 +44,6 @@
         <div class="dato"><small>Correo</small>{{ d.clienteEmail ?? '—' }}</div>
         <div class="dato ancho-2"><small>{{ d.servicio.tipo === 'VISITA' ? 'Qué debe revisar o medir' : 'Trabajo' }}</small>{{ d.servicio.descripcion ?? '—' }}</div>
         <div class="dato ancho-2"><small>Dirección</small>{{ d.servicio.direccion ?? 'Por definir' }}</div>
-        @if (d.inicioReal) { <div class="dato"><small>Inicio real</small>{{ d.inicioReal | fechaHora }}</div> }
         @if (d.finReal) { <div class="dato"><small>Fin real</small>{{ d.finReal | fechaHora }}</div> }
       </div>
     </section>

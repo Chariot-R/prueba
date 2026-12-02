@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * Acta de retiro de equipo (AR-001): constancia de que el técnico se llevó un equipo del cliente
  * (para repararlo o enviarlo a garantía), en qué estado lo recibió y con qué accesorios.
- * El cliente confirma la entrega y, al final, la devolución.
+ * Ventas registra la devolución cuando el equipo vuelve al cliente.
  */
 @Entity
 @Table(name = "acta_equipo")
@@ -60,32 +60,14 @@ public class ActaEquipo {
     @Column(nullable = false, length = 12)
     private EstadoActa estado = EstadoActa.RETIRADO;
 
-    @Column(length = 300)
-    private String nota;
-
     @Column(name = "fecha_retiro", nullable = false, updatable = false)
     private LocalDateTime fechaRetiro = LocalDateTime.now();
-
-    @Column(name = "confirmado_retiro")
-    private LocalDateTime confirmadoRetiro;
-
-    @Column(name = "fecha_taller")
-    private LocalDateTime fechaTaller;
-
-    @Column(name = "fecha_garantia")
-    private LocalDateTime fechaGarantia;
-
-    @Column(name = "fecha_listo")
-    private LocalDateTime fechaListo;
 
     @Column(name = "fecha_devolucion")
     private LocalDateTime fechaDevolucion;
 
     @Column(name = "observacion_devolucion", length = 300)
     private String observacionDevolucion;
-
-    @Column(name = "confirmado_devolucion")
-    private LocalDateTime confirmadoDevolucion;
 
     protected ActaEquipo() {
     }
@@ -132,13 +114,7 @@ public class ActaEquipo {
     public boolean isAplicaGarantia() { return aplicaGarantia; }
     public String getGarantiaDetalle() { return garantiaDetalle; }
     public EstadoActa getEstado() { return estado; }
-    public String getNota() { return nota; }
     public LocalDateTime getFechaRetiro() { return fechaRetiro; }
-    public LocalDateTime getConfirmadoRetiro() { return confirmadoRetiro; }
-    public LocalDateTime getFechaTaller() { return fechaTaller; }
-    public LocalDateTime getFechaGarantia() { return fechaGarantia; }
-    public LocalDateTime getFechaListo() { return fechaListo; }
     public LocalDateTime getFechaDevolucion() { return fechaDevolucion; }
     public String getObservacionDevolucion() { return observacionDevolucion; }
-    public LocalDateTime getConfirmadoDevolucion() { return confirmadoDevolucion; }
 }

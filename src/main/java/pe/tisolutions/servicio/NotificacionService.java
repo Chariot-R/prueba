@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * Notificaciones para Ventas y el administrador.
  * Los demás servicios llaman a {@link #avisar} cuando un cliente o un técnico hace algo que el personal debe
- * ver: comenta, acepta, rechaza, aprueba una visita, confirma una fecha, crea una solicitud, termina un informe...
+ * ver: comenta, acepta, rechaza, crea una solicitud, termina un informe...
  * El aviso se guarda en la MISMA transacción que la acción (si la acción falla, no queda aviso).
  * Todas las ven Ventas y el administrador; cada usuario marca las suyas como leídas.
  */

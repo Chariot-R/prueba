@@ -226,7 +226,7 @@ CREATE TABLE servicio_tecnico (
     fecha_programada      DATETIME2(0) NULL,
     fecha_estimada_fin    DATETIME2(0) NULL,
     estado                VARCHAR(15)  NOT NULL CONSTRAINT df_serv_estado DEFAULT 'PENDIENTE'
-                          CONSTRAINT ck_serv_estado CHECK (estado IN ('PENDIENTE','PROGRAMADO','EN_PROCESO','FINALIZADO','ANULADO')),
+                          CONSTRAINT ck_serv_estado CHECK (estado IN ('PENDIENTE','PROGRAMADO','FINALIZADO','ANULADO')),
     motivo_reprogramacion VARCHAR(300) NULL
 );
 GO

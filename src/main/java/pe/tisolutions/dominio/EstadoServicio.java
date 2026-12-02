@@ -1,13 +1,12 @@
 package pe.tisolutions.dominio;
 
 /**
- * PENDIENTE (sin técnico) --> PROGRAMADO (técnico y fecha) --> EN_PROCESO --> FINALIZADO
+ * PENDIENTE (sin técnico) --> PROGRAMADO (técnico y fecha) --> FINALIZADO (el técnico cerró su informe).
  * Se puede ANULAR (con motivo) mientras no esté finalizado. Reprogramar mantiene PROGRAMADO.
  */
 public enum EstadoServicio {
     PENDIENTE("Pendiente de programar"),
     PROGRAMADO("Programado"),
-    EN_PROCESO("En proceso"),
     FINALIZADO("Finalizado"),
     ANULADO("Anulado");
 

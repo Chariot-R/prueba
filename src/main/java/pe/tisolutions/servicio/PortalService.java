@@ -173,8 +173,6 @@ public class PortalService {
             return switch (instalacion.getEstado()) {
                 case FINALIZADO -> new Etapa("Trabajo terminado",
                         "El trabajo se completó. Puedes revisar el informe técnico y las fotos más abajo.");
-                case EN_PROCESO -> new Etapa(trabajo + " en curso",
-                        "El técnico " + nombreTecnico(instalacion) + " está realizando el trabajo.");
                 case PROGRAMADO -> new Etapa(trabajo + (femenino(trabajo) ? " programada" : " programado"),
                         "El trabajo está programado para el " + instalacion.getFechaProgramada().format(FECHA_HORA)
                                 + " con el técnico " + nombreTecnico(instalacion) + "." + NOTA_OTRO_DIA);
@@ -210,13 +208,11 @@ public class PortalService {
             return switch (visita.getEstado()) {
                 case PROGRAMADO -> new Etapa("Visita técnica programada",
                         "El técnico " + nombreTecnico(visita) + " visitará el lugar el "
-                                + visita.getFechaProgramada().format(FECHA_HORA) + " para tomar medidas." + NOTA_OTRO_DIA);
-                case EN_PROCESO -> new Etapa("Visita técnica en curso",
-                        "El técnico " + nombreTecnico(visita) + " está revisando el lugar.");
+                                + visita.getFechaProgramada().format(FECHA_HORA) + " para " + propositoVisita(visita) + "." + NOTA_OTRO_DIA);
                 case FINALIZADO -> new Etapa("Preparando cotización",
                         "La visita técnica terminó. Estamos preparando tu cotización con los datos tomados.");
                 default -> new Etapa("Visita técnica por programar",
-                        "Necesitamos visitar el lugar para tomar medidas. Te llamaremos para acordar el día.");
+                        "Necesitamos visitar el lugar para " + propositoVisita(visita) + ". Te llamaremos para acordar el día.");
             };
         }
         if (s != null && s.getEstado() == EstadoSolicitud.CERRADA) {
@@ -226,6 +222,16 @@ public class PortalService {
             return new Etapa("Recibida", "Recibimos tu solicitud. Un asesor de ventas la revisará y te contactará.");
         }
         return new Etapa("En preparación", "Nuestro equipo está preparando tu cotización.");
+    }
+
+    /**
+     * Para qué va el técnico a la visita: en una instalación toma medidas; en mantenimiento o soporte
+     * revisa lo que ya está funcionando.
+     */
+    private static String propositoVisita(ServicioTecnico visita) {
+        Solicitud s = visita.getCotizacion().getSolicitud();
+        return s == null || s.getCategoria() == CategoriaServicio.INSTALACION
+                ? "tomar medidas del lugar" : "revisar el problema";
     }
 
     /** "Instalación" y "Visita técnica" son femeninos; "Mantenimiento" y "Soporte técnico", masculinos. */
@@ -277,36 +283,21 @@ public class PortalService {
             String a = femenino(nombre) ? "a" : "o";              // programada / programado
             ev.add(new EventoDto(x.getFechaCreacion(),
                     visita ? "Se ordenó una visita técnica" : "Se generó la orden de " + nombre.toLowerCase(),
-                    visita ? "Un técnico tomará medidas del lugar antes de cotizar." : "Cotización " + x.getCotizacion().getCodigoCompleto(),
+                    visita ? "El técnico irá a " + propositoVisita(x) + " antes de cotizar." : "Cotización " + x.getCotizacion().getCodigoCompleto(),
                     true));
-            if (x.getConfirmadoCliente() != null) {
-                ev.add(new EventoDto(x.getConfirmadoCliente(), "Confirmaste la fecha de" + (femenino(nombre) ? " la " : "l ") + nombre.toLowerCase(),
-                        x.getFechaProgramada() == null ? null : x.getFechaProgramada().format(FECHA_HORA), true));
-            }
-            if (x.getAprobadoCliente() != null) {
-                ev.add(new EventoDto(x.getAprobadoCliente(), "Diste el visto bueno a la visita técnica", null, true));
-            }
-            if (x.getFechaProgramada() != null && x.getFechaInicioReal() == null) {
+            if (x.getFechaProgramada() != null && x.getFechaFinReal() == null) {
                 ev.add(new EventoDto(x.getFechaProgramada(), nombre + " programad" + a,
                         "Técnico: " + nombreTecnico(x) + (x.getDireccion() == null ? "" : " · " + x.getDireccion()),
                         !x.getFechaProgramada().isAfter(ahora)));
             }
-            if (x.getFechaInicioReal() != null) {
-                ev.add(new EventoDto(x.getFechaInicioReal(), nombre + " iniciad" + a, "Técnico: " + nombreTecnico(x), true));
-            }
             if (x.getFechaFinReal() != null) {
                 ev.add(new EventoDto(x.getFechaFinReal(), nombre + " finalizad" + a,
-                        x.getInforme() != null ? "Informe técnico disponible" : null, true));
+                        "Técnico: " + nombreTecnico(x) + (x.getInforme() != null ? " · informe técnico disponible" : ""), true));
             }
             for (ActaEquipo ac : x.getActas()) {                     // equipos que se llevó el técnico
                 String eq = ac.getDescripcion() + " (" + ac.getCodigo() + ")";
                 ev.add(new EventoDto(ac.getFechaRetiro(), "Se retiró tu equipo para revisarlo", eq, true));
-                if (ac.getConfirmadoRetiro() != null) ev.add(new EventoDto(ac.getConfirmadoRetiro(), "Confirmaste la entrega del equipo", eq, true));
-                if (ac.getFechaTaller() != null) ev.add(new EventoDto(ac.getFechaTaller(), "Tu equipo está en el taller", eq, true));
-                if (ac.getFechaGarantia() != null) ev.add(new EventoDto(ac.getFechaGarantia(), "Tu equipo se envió a garantía", eq, true));
-                if (ac.getFechaListo() != null) ev.add(new EventoDto(ac.getFechaListo(), "Tu equipo está listo", ac.getNota(), true));
                 if (ac.getFechaDevolucion() != null) ev.add(new EventoDto(ac.getFechaDevolucion(), "Te devolvimos tu equipo", eq, true));
-                if (ac.getConfirmadoDevolucion() != null) ev.add(new EventoDto(ac.getConfirmadoDevolucion(), "Confirmaste que recibiste tu equipo", eq, true));
             }
         }
         ev.sort(Comparator.comparing(EventoDto::fecha, Comparator.nullsLast(Comparator.naturalOrder())));
@@ -314,8 +305,6 @@ public class PortalService {
     }
 
     private static CotizacionPortalDto cotizacion(Cotizacion c, List<ComentarioDto> comentarios, List<ServicioTecnico> servs) {
-        boolean preliminar = c.getEstado() == EstadoCotizacion.REQUIERE_VISITA;
-        boolean visitaPorAprobar = false;   // la visita ya no se aprueba: se acuerda por teléfono
         boolean vencida = c.getFechaVencimiento() != null && c.getFechaVencimiento().isBefore(LocalDateTime.now());
         List<LineaPortalDto> lineas = c.getDetalles().stream().map(d -> new LineaPortalDto(
                 d.getNroLinea(), d.getTipoItem().getEtiqueta(), d.getDescripcion(), d.getUnidad(), d.getCantidad(),
@@ -324,7 +313,7 @@ public class PortalService {
                 c.getFechaEmision(), c.getFechaVencimiento(), vencida, c.getSubtotal(), c.getIgv(), c.getMontoTotal(),
                 c.getObservaciones(), c.getUsuario().getNombre(), lineas, comentarios,
                 CotizacionService.esperaRespuesta(c.getEstado()),
-                CotizacionService.admiteComentarios(c.getEstado()), preliminar, visitaPorAprobar);
+                CotizacionService.admiteComentarios(c.getEstado()));
     }
 
     private static ServicioPortalDto servicio(ServicioTecnico x) {
@@ -337,9 +326,8 @@ public class PortalService {
         }
         return new ServicioPortalDto(x.getId(), x.getTipo().name(), x.getEtiqueta(), x.getEstado().name(),
                 x.getEstado().getEtiqueta(), x.getTipo() == TipoServicio.INSTALACION ? x.getDescripcion() : null,
-                x.getDireccion(), x.getFechaProgramada(), x.getFechaEstimadaFin(), x.getFechaInicioReal(), x.getFechaFinReal(),
+                x.getDireccion(), x.getFechaProgramada(), x.getFechaEstimadaFin(), x.getFechaFinReal(),
                 x.getTecnico() == null ? null : x.getTecnico().getNombre(), x.getCotizacion().getCodigoCompleto(),
-                x.getAprobadoCliente(), informe, ServicioTecnicoService.disponibilidad(x), x.getConfirmadoCliente(),
-                x.getActas().stream().map(a -> ActaEquipoService.dto(a, false)).toList());
+                informe, x.getActas().stream().map(ActaEquipoService::dto).toList());
     }
 }

@@ -159,7 +159,6 @@
               <div class="dato"><small>Técnico</small>{{ s.tecnico ?? 'Por asignar' }}</div>
               <div class="dato"><small>Fecha programada</small>{{ s.fechaProgramada ? (s.fechaProgramada | fechaHora) : 'Por coordinar' }}</div>
               <div class="dato"><small>Dirección</small>{{ s.direccion ?? '—' }}</div>
-              @if (s.inicioReal) { <div class="dato"><small>Inicio</small>{{ s.inicioReal | fechaHora }}</div> }
               @if (s.finReal) { <div class="dato"><small>Término</small>{{ s.finReal | fechaHora }}</div> }
             </div>
 

@@ -37,7 +37,6 @@ import { ServicioFila } from '../core/modelos';
             <option value="">Pendientes y en curso</option>
             <option value="PENDIENTE">Pendiente de programar</option>
             <option value="PROGRAMADO">Programado</option>
-            <option value="EN_PROCESO">En proceso</option>
             <option value="FINALIZADO">Finalizado</option>
             <option value="ANULADO">Anulado</option>
           </select>

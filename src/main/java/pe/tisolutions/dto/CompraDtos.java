@@ -19,7 +19,7 @@ public final class CompraDtos {
     public record OrdenDto(Integer id, String codigo, Integer cotizacionId, String cotizacion, String cliente,
                            String proveedor, String proveedorRuc, String proveedorContacto, String proveedorTelefono,
                            String estado, String estadoEtiqueta, BigDecimal total, String comprobante, String nota,
-                           LocalDateTime fechaCreacion, LocalDateTime fechaPedido, LocalDateTime fechaRecepcion,
+                           LocalDateTime fechaCreacion, LocalDateTime fechaRecepcion,
                            List<LineaOrden> lineas) {
     }
 

@@ -1,7 +1,6 @@
 package pe.tisolutions.dto;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /** Objetos JSON del acta de retiro de equipo (AR-001). */
 public final class ActaDtos {
@@ -15,13 +14,7 @@ public final class ActaDtos {
                           String tecnico, Integer productoId, String descripcion, String marca, String modelo,
                           String serie, String estadoFisico, String accesorios, String falla,
                           boolean aplicaGarantia, String garantiaDetalle, String estado, String estadoEtiqueta,
-                          String nota, LocalDateTime fechaRetiro, LocalDateTime confirmadoRetiro,
-                          LocalDateTime fechaTaller, LocalDateTime fechaGarantia, LocalDateTime fechaListo,
-                          LocalDateTime fechaDevolucion, String observacionDevolucion,
-                          LocalDateTime confirmadoDevolucion, List<OpcionEstado> siguientes) {
-    }
-
-    public record OpcionEstado(String valor, String etiqueta) {
+                          LocalDateTime fechaRetiro, LocalDateTime fechaDevolucion, String observacionDevolucion) {
     }
 
     /** Lo que llena el técnico al llevarse el equipo. */

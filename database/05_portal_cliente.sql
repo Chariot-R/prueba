@@ -28,28 +28,6 @@ BEGIN
 END
 GO
 
-/* ---------- Visto bueno del cliente para la visita técnica ----------
-   Cuando una cotización "Requiere visita técnica", el cliente la ve como
-   cotización preliminar y aprueba la visita desde su cuenta. */
-IF COL_LENGTH('servicio_tecnico', 'aprobado_cliente') IS NULL
-    ALTER TABLE servicio_tecnico ADD aprobado_cliente DATETIME2(0) NULL;
-GO
-
-/* ---------- Agenda: disponibilidad del cliente y confirmación de la fecha ----------
-   Al aceptar la cotización (o aprobar la visita) el cliente indica qué días y en
-   qué franja puede recibir al técnico, la dirección y quién lo recibe.
-   Cuando Ventas programa, el cliente confirma la fecha desde su cuenta. */
-IF COL_LENGTH('servicio_tecnico', 'disp_dias') IS NULL
-    ALTER TABLE servicio_tecnico ADD
-        disp_dias           VARCHAR(40)  NULL,   -- LUN,MAR,...,SAB o CUANTO_ANTES
-        disp_franja         VARCHAR(12)  NULL CONSTRAINT ck_serv_disp_franja CHECK (disp_franja IN ('MANANA','TARDE','CUALQUIERA')),
-        contacto_lugar      VARCHAR(100) NULL,   -- quién recibe al técnico
-        telefono_lugar      VARCHAR(15)  NULL,
-        nota_cliente        VARCHAR(300) NULL,   -- referencias, indicaciones de acceso...
-        disp_fecha          DATETIME2(0) NULL,   -- cuándo la registró el cliente
-        confirmado_cliente  DATETIME2(0) NULL;   -- el cliente confirmó la fecha programada
-GO
-
 /* ---------- Tipo de servicio que pide el cliente ----------
    Los 3 servicios de la web de la empresa: Instalación, Mantenimiento y
    Soporte técnico. El cliente lo elige al enviar su solicitud. */
@@ -79,11 +57,10 @@ END
 GO
 
 /* ---------- Acta de retiro de equipo (AR-001, AR-002...) ----------
-   Cuando el técnico se lleva un equipo del cliente (cámara, grabador...) al taller,
-   registra en su orden: qué equipo, serie, estado, accesorios y la falla.
-   - El cliente confirma la entrega desde su cuenta y puede imprimir el acta o guardarla en PDF.
-   - Ventas o el administrador siguen el equipo: en taller -> en garantía (solo si aplica)
-     -> listo para devolver -> devuelto. El cliente confirma también la devolución.
+   Cuando el técnico se lleva un equipo del cliente (cámara, grabador...) para cambiarlo
+   o repararlo, registra en su orden: qué equipo, serie, estado, accesorios y la falla.
+   - RETIRADO -> DEVUELTO: Ventas registra la devolución (qué se hizo y quién lo entregó).
+   - El cliente ve el acta en su cuenta y puede imprimirla o guardarla en PDF.
    - Garantía: aplica si el equipo fue vendido e instalado por la empresa a ese cliente
      y no pasaron más de app.garantia.meses desde la instalación (se evalúa al retirarlo). */
 IF OBJECT_ID('acta_equipo') IS NULL
@@ -103,17 +80,10 @@ BEGIN
         aplica_garantia        BIT          NOT NULL,
         garantia_detalle       VARCHAR(200) NOT NULL,   -- por qué aplica o no
         estado                 VARCHAR(12)  NOT NULL CONSTRAINT df_acta_estado DEFAULT 'RETIRADO'
-                               CONSTRAINT ck_acta_estado CHECK (estado IN ('RETIRADO','EN_TALLER','EN_GARANTIA','LISTO','DEVUELTO')),
-        nota                   VARCHAR(300) NULL,       -- último avance (a qué proveedor se envió, qué se reparó...)
+                               CONSTRAINT ck_acta_estado CHECK (estado IN ('RETIRADO','DEVUELTO')),
         fecha_retiro           DATETIME2(0) NOT NULL CONSTRAINT df_acta_fecha DEFAULT SYSDATETIME(),
-        confirmado_retiro      DATETIME2(0) NULL,       -- el cliente confirmó que entregó el equipo así
-        fecha_taller           DATETIME2(0) NULL,
-        fecha_garantia         DATETIME2(0) NULL,
-        fecha_listo            DATETIME2(0) NULL,
         fecha_devolucion       DATETIME2(0) NULL,
-        observacion_devolucion VARCHAR(300) NULL,
-        confirmado_devolucion  DATETIME2(0) NULL,       -- el cliente confirmó que recibió su equipo
-        CONSTRAINT ck_acta_garantia CHECK (fecha_garantia IS NULL OR aplica_garantia = 1),
+        observacion_devolucion VARCHAR(300) NULL,       -- qué se hizo y quién lo entregó
         CONSTRAINT ck_acta_devuelto CHECK (estado <> 'DEVUELTO' OR fecha_devolucion IS NOT NULL)
     );
     CREATE INDEX ix_acta_servicio ON acta_equipo(servicio_id);
@@ -160,7 +130,7 @@ GO
 /* ---------- Orden de compra al proveedor (OC-001, OC-002...) ----------
    Al ACEPTAR la cotización se genera una orden de compra por cada proveedor, con los
    productos y materiales de la cotización (la mano de obra no se compra).
-   PENDIENTE -> PEDIDA (se hizo el pedido al proveedor) -> RECIBIDA (llegaron los equipos).
+   PENDIENTE (por recibir) -> RECIBIDA (llegaron los equipos).
    Al recibirla se anotan los números de serie de los equipos: con ellos se sabe después
    a qué proveedor reclamar la garantía. Si la cotización se anula, sus órdenes no recibidas se anulan. */
 IF OBJECT_ID('orden_compra') IS NULL
@@ -170,12 +140,11 @@ BEGIN
         cotizacion_id    INT           NOT NULL CONSTRAINT fk_oc_cotizacion REFERENCES cotizacion(id),
         proveedor_id     INT           NOT NULL CONSTRAINT fk_oc_proveedor  REFERENCES proveedor(id),
         estado           VARCHAR(10)   NOT NULL CONSTRAINT df_oc_estado DEFAULT 'PENDIENTE'
-                         CONSTRAINT ck_oc_estado CHECK (estado IN ('PENDIENTE','PEDIDA','RECIBIDA','ANULADA')),
+                         CONSTRAINT ck_oc_estado CHECK (estado IN ('PENDIENTE','RECIBIDA','ANULADA')),
         total            DECIMAL(12,2) NOT NULL,          -- costo del proveedor, IGV incluido
         comprobante      VARCHAR(30)   NULL,              -- factura o guía del proveedor
         nota             VARCHAR(300)  NULL,
         fecha_creacion   DATETIME2(0)  NOT NULL CONSTRAINT df_oc_fecha DEFAULT SYSDATETIME(),
-        fecha_pedido     DATETIME2(0)  NULL,
         fecha_recepcion  DATETIME2(0)  NULL,
         CONSTRAINT ck_oc_recibida CHECK (estado <> 'RECIBIDA' OR fecha_recepcion IS NOT NULL)
     );
@@ -253,4 +222,35 @@ UPDATE s SET estado =
         ELSE 'NUEVA'
     END
 FROM solicitud s;
+GO
+
+/* ---------- Limpieza del proceso anterior (bases que ya existían) ----------
+   El proceso se simplificó: la fecha se acuerda por teléfono (el cliente ya no aprueba la
+   visita, no indica disponibilidad ni confirma), el técnico no confirma ni "inicia" (la orden
+   pasa de Programada a Finalizada), el acta va de Retirado a Devuelto y la orden de compra de
+   Por recibir a Recibida. Se quitan las columnas y estados que ya no se usan. */
+DECLARE @sql NVARCHAR(MAX) = N'';
+SELECT @sql += N'ALTER TABLE ' + QUOTENAME(OBJECT_NAME(dc.parent_object_id)) + N' DROP CONSTRAINT ' + QUOTENAME(dc.name) + N';'
+FROM sys.default_constraints dc
+JOIN sys.columns c ON c.object_id = dc.parent_object_id AND c.column_id = dc.parent_column_id
+WHERE OBJECT_NAME(dc.parent_object_id) = 'servicio_tecnico' AND c.name = 'confirmado';
+EXEC sp_executesql @sql;
+ALTER TABLE servicio_tecnico DROP CONSTRAINT IF EXISTS ck_serv_disp_franja;
+ALTER TABLE acta_equipo DROP CONSTRAINT IF EXISTS ck_acta_garantia;
+GO
+ALTER TABLE servicio_tecnico DROP COLUMN IF EXISTS confirmado, fecha_inicio_real, aprobado_cliente, disp_dias, disp_franja,
+    contacto_lugar, telefono_lugar, nota_cliente, disp_fecha, confirmado_cliente;
+ALTER TABLE acta_equipo DROP COLUMN IF EXISTS nota, confirmado_retiro, fecha_taller, fecha_garantia, fecha_listo, confirmado_devolucion;
+ALTER TABLE orden_compra DROP COLUMN IF EXISTS fecha_pedido;
+GO
+-- Estados que ya no existen (si quedara alguno, pasa al estado equivalente del proceso actual)
+UPDATE servicio_tecnico SET estado = 'PROGRAMADO' WHERE estado = 'EN_PROCESO';
+UPDATE acta_equipo SET estado = 'RETIRADO' WHERE estado IN ('EN_TALLER','EN_GARANTIA','LISTO');
+UPDATE orden_compra SET estado = 'PENDIENTE' WHERE estado = 'PEDIDA';
+ALTER TABLE servicio_tecnico DROP CONSTRAINT IF EXISTS ck_serv_estado;
+ALTER TABLE servicio_tecnico ADD CONSTRAINT ck_serv_estado CHECK (estado IN ('PENDIENTE','PROGRAMADO','FINALIZADO','ANULADO'));
+ALTER TABLE acta_equipo DROP CONSTRAINT IF EXISTS ck_acta_estado;
+ALTER TABLE acta_equipo ADD CONSTRAINT ck_acta_estado CHECK (estado IN ('RETIRADO','DEVUELTO'));
+ALTER TABLE orden_compra DROP CONSTRAINT IF EXISTS ck_oc_estado;
+ALTER TABLE orden_compra ADD CONSTRAINT ck_oc_estado CHECK (estado IN ('PENDIENTE','RECIBIDA','ANULADA'));
 GO

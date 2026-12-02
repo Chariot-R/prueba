@@ -176,7 +176,7 @@ public class OrdenCompraService {
                 .toList();
         return new OrdenDto(o.getId(), o.getCodigo(), c.getId(), c.getCodigoCompleto(), c.getCliente().getNombreRazonSocial(),
                 p.getNombre(), p.getRuc(), p.getContacto(), p.getTelefono(), o.getEstado().name(), o.getEstado().getEtiqueta(),
-                o.getTotal(), o.getComprobante(), o.getNota(), o.getFechaCreacion(), o.getFechaPedido(), o.getFechaRecepcion(),
+                o.getTotal(), o.getComprobante(), o.getNota(), o.getFechaCreacion(), o.getFechaRecepcion(),
                 lineas);
     }
 
