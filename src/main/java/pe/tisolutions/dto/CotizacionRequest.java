@@ -34,7 +34,8 @@ public record CotizacionRequest(
         /** Obligatorio al editar: versión de la fila que tenía el usuario al abrir el formulario. */
         Integer filaVersion,
 
-        @NotEmpty(message = "Agregue al menos una línea a la cotización")
+        // Puede ir vacía: se guarda el borrador para pedir la visita técnica antes de cotizar (emitir sí exige líneas)
+        @NotNull(message = "Agregue al menos una línea a la cotización")
         @Size(max = 200, message = "Máximo 200 líneas por cotización")
         List<@Valid @NotNull LineaRequest> lineas
 ) {

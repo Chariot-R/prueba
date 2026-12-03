@@ -14,10 +14,10 @@ INSERT INTO cliente (tipo_cliente, nombre_razon_social, documento, telefono, ema
  ('J', 'Constructora Pacífico S.A.',     '20498765432', '956123478', 'logistica@cpacifico.pe',    'WHATSAPP'),
  ('N', 'Juan Pérez Quispe',              '45678912',    '912345678', 'jperez@gmail.com',          'REFERIDO');
 
-INSERT INTO solicitud (cliente_id, usuario_id, canal, descripcion, estado) VALUES
- (1, 2, 'WEB',      'Sistema de videovigilancia para almacén', 'EN_ATENCION'),
- (2, 2, 'WHATSAPP', 'Ampliación de red WiFi en oficinas',      'NUEVA'),
- (3, NULL, 'WEB',   'Cerco eléctrico para vivienda',           'NUEVA');
+INSERT INTO solicitud (cliente_id, canal, categoria, descripcion, estado) VALUES
+ (1, 'WEB',      'INSTALACION', 'Sistema de videovigilancia para almacén', 'EN_ATENCION'),
+ (2, 'WHATSAPP', 'INSTALACION', 'Ampliación de red WiFi en oficinas',      'NUEVA'),
+ (3, 'WEB',      'INSTALACION', 'Cerco eléctrico para vivienda',           'NUEVA');
 
 INSERT INTO proveedor (nombre, contacto) VALUES
  ('SEGO',     'ventas@sego.pe'),
@@ -45,8 +45,8 @@ GO
     50 x   3.25 = 162.50  (cable:     2.50 + 30 %)
      1 x 400.00 = 400.00  (mano de obra)
    Total con IGV = 1641.50 -> subtotal = ROUND(1641.50 / 1.18, 2) = 1391.10 ; IGV = 250.40 */
-DECLARE @n INT = NEXT VALUE FOR seq_cotizacion;
-DECLARE @codigo VARCHAR(12) = 'C-' + RIGHT('00000' + CAST(@n AS VARCHAR(10)), 5);
+-- Primera cotización: C-00001 (las siguientes las numera la aplicación: mayor número + 1)
+DECLARE @codigo VARCHAR(12) = 'C-00001';
 
 INSERT INTO cotizacion (codigo, cliente_id, solicitud_id, usuario_id, fecha_emision, estado,
                         margen_aplicado, tasa_igv, subtotal, igv, monto_total, observaciones)

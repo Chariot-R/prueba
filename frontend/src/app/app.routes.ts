@@ -39,8 +39,38 @@ export const routes: Routes = [
     title: 'Mi cuenta · TI Solutions',
     loadComponent: () => import('./portal/mi-cuenta').then((m) => m.MiCuentaPagina),
   },
+  {
+    path: 'mi-cuenta/solicitudes/:id',
+    canActivate: [soloCliente],
+    title: 'Seguimiento · TI Solutions',
+    data: { tipo: 'solicitud' },
+    loadComponent: () => import('./portal/seguimiento').then((m) => m.SeguimientoPagina),
+  },
+  {
+    path: 'mi-cuenta/cotizaciones/:id',
+    canActivate: [soloCliente],
+    title: 'Cotización · TI Solutions',
+    data: { tipo: 'cotizacion' },
+    loadComponent: () => import('./portal/seguimiento').then((m) => m.SeguimientoPagina),
+  },
+
+  {
+    path: 'mi-cuenta/actas/:id',
+    canActivate: [soloCliente],
+    title: 'Acta de retiro de equipo · TI Solutions',
+    data: { zona: 'cliente' },
+    loadComponent: () => import('./actas/acta-documento').then((m) => m.ActaDocumento),
+  },
 
   // ----------------------------- Personal -----------------------------
+  {
+    // Fuera del menú de la intranet para que se imprima solo el documento
+    path: 'intranet/actas/:id',
+    canActivate: [soloPersonal('TECNICO', 'VENTAS', 'ADMINISTRADOR')],
+    title: 'Acta de retiro de equipo · TI Solutions',
+    data: { zona: 'personal' },
+    loadComponent: () => import('./actas/acta-documento').then((m) => m.ActaDocumento),
+  },
   {
     path: 'intranet/login',
     canActivate: [invitadoPersonal],
@@ -71,10 +101,58 @@ export const routes: Routes = [
         loadComponent: () => import('./intranet/admin-usuarios').then((m) => m.AdminUsuarios),
       },
       {
+        path: 'notificaciones',
+        canActivate: [soloPersonal('VENTAS', 'ADMINISTRADOR')],
+        title: 'Notificaciones · TI Solutions',
+        loadComponent: () => import('./intranet/novedades').then((m) => m.NotificacionesPagina),
+      },
+      {
+        path: 'compras',
+        canActivate: [soloPersonal('VENTAS', 'ADMINISTRADOR')],
+        title: 'Órdenes de compra · TI Solutions',
+        loadComponent: () => import('./compras/compras-lista').then((m) => m.ComprasLista),
+      },
+      {
+        path: 'compras/:id',
+        canActivate: [soloPersonal('VENTAS', 'ADMINISTRADOR')],
+        title: 'Orden de compra · TI Solutions',
+        loadComponent: () => import('./compras/compra-detalle').then((m) => m.CompraDetalle),
+      },
+      {
+        path: 'catalogo',
+        canActivate: [soloPersonal('VENTAS', 'ADMINISTRADOR')],
+        title: 'Catálogo · TI Solutions',
+        loadComponent: () => import('./intranet/catalogo').then((m) => m.Catalogo),
+      },
+      {
+        path: 'admin/tecnicos',
+        canActivate: [soloPersonal('ADMINISTRADOR')],
+        title: 'Técnicos · TI Solutions',
+        loadComponent: () => import('./intranet/admin-tecnicos').then((m) => m.AdminTecnicos),
+      },
+      {
+        path: 'servicios',
+        canActivate: [soloPersonal('VENTAS', 'ADMINISTRADOR')],
+        title: 'Servicios técnicos · TI Solutions',
+        loadComponent: () => import('./intranet/servicios-lista').then((m) => m.ServiciosLista),
+      },
+      {
+        path: 'servicios/:id',
+        canActivate: [soloPersonal('VENTAS', 'ADMINISTRADOR')],
+        title: 'Servicio técnico · TI Solutions',
+        loadComponent: () => import('./intranet/servicio-detalle').then((m) => m.ServicioDetalle),
+      },
+      {
         path: 'tecnico',
         canActivate: [soloPersonal('TECNICO')],
-        title: 'Panel técnico · TI Solutions',
+        title: 'Mis órdenes · TI Solutions',
         loadComponent: () => import('./intranet/tecnico-panel').then((m) => m.TecnicoPanel),
+      },
+      {
+        path: 'tecnico/:id',
+        canActivate: [soloPersonal('TECNICO')],
+        title: 'Orden de servicio · TI Solutions',
+        loadComponent: () => import('./intranet/orden-tecnico').then((m) => m.OrdenTecnico),
       },
       {
         path: 'cotizaciones',

@@ -1,0 +1,169 @@
+@if (d(); as d) {
+  <header class="cabecera">
+    <div>
+      <h1>
+        {{ d.servicio.tipoEtiqueta }} {{ d.servicio.id | codigo:'OS' }}
+        <span [class]="'estado estado-serv-' + d.servicio.estado.toLowerCase()">{{ d.servicio.estadoEtiqueta }}</span>
+      </h1>
+      <div class="sub">
+        Cotización <a [routerLink]="['/intranet/cotizaciones', d.servicio.cotizacionId]">{{ d.servicio.cotizacionCodigo }}</a>
+        · creada el {{ d.fechaCreacion | fechaHora }}
+      </div>
+      <app-cadena-documentos [cotizacionId]="d.servicio.cotizacionId" [actual]="d.servicio.id | codigo:'OS'" [recargar]="d.filaVersion" />
+    </div>
+    <div class="acciones">
+      <a class="btn" routerLink="/intranet/servicios">Volver</a>
+      @if (d.servicio.estado !== 'FINALIZADO' && d.servicio.estado !== 'ANULADO') {
+        <button class="btn btn-peligro" type="button" (click)="abrirAnular()">Anular</button>
+      }
+    </div>
+  </header>
+
+  <div class="pagina">
+    @if (error()) { <div class="alerta alerta-error" role="alert">{{ error() }}</div> }
+    @if (aviso()) { <div class="alerta alerta-ok" role="status">{{ aviso() }}</div> }
+    @if (d.motivoAnulacion) { <div class="alerta alerta-aviso">Anulado: {{ d.motivoAnulacion }}</div> }
+    @if (comprasPorRecibir().length && d.servicio.estado !== 'FINALIZADO' && d.servicio.estado !== 'ANULADO') {
+      <div class="alerta alerta-aviso">
+        Equipos aún no recibidos del proveedor:
+        @for (o of comprasPorRecibir(); track o.id; let ultimo = $last) {
+          <a [routerLink]="['/intranet/compras', o.id]">{{ o.codigo }}</a> ({{ o.proveedor }}, {{ o.estadoEtiqueta.toLowerCase() }}){{ ultimo ? '.' : ',' }}
+        }
+        Se puede programar, pero confirma que lleguen antes de la fecha.
+      </div>
+    }
+    @if (d.motivoReprogramacion && d.servicio.estado !== 'ANULADO') {
+      <div class="alerta alerta-info">Última reprogramación: {{ d.motivoReprogramacion }}</div>
+    }
+
+    <section class="tarjeta">
+      <h2>Datos del trabajo</h2>
+      <div class="datos">
+        <div class="dato ancho-2"><small>Cliente</small>{{ d.servicio.clienteNombre }} · {{ d.clienteDocumento }}</div>
+        <div class="dato"><small>Teléfono</small>{{ d.clienteTelefono ?? '—' }}</div>
+        <div class="dato"><small>Correo</small>{{ d.clienteEmail ?? '—' }}</div>
+        <div class="dato ancho-2"><small>{{ d.servicio.tipo === 'VISITA' ? 'Qué debe revisar o medir' : 'Trabajo' }}</small>{{ d.servicio.descripcion ?? '—' }}</div>
+        <div class="dato ancho-2"><small>Dirección</small>{{ d.servicio.direccion ?? 'Por definir' }}</div>
+        @if (d.finReal) { <div class="dato"><small>Fin real</small>{{ d.finReal | fechaHora }}</div> }
+      </div>
+    </section>
+
+    @if (programable()) {
+      <form class="tarjeta" (ngSubmit)="programar()">
+        <h2>{{ d.servicio.estado === 'PENDIENTE' ? 'Asignar técnico' : 'Programación' }}
+          <span class="nota">Atendemos: {{ horario()?.texto }}</span></h2>
+        <div class="rejilla">
+          <div class="campo">
+            <label for="fechaInicio">Fecha de inicio <span class="req">*</span></label>
+            <input id="fechaInicio" name="fechaInicio" type="date" [min]="hoy()" [ngModel]="partes.fechaInicio"
+                   (ngModelChange)="cambiarFechaInicio($event)" [class.invalido]="errores()['inicio']" />
+          </div>
+          <div class="campo">
+            <label for="horaInicio">Hora de inicio <span class="req">*</span></label>
+            <select id="horaInicio" name="horaInicio" [ngModel]="partes.horaInicio" (ngModelChange)="cambiarHoraInicio($event)"
+                    [disabled]="!horasInicio().length" [class.invalido]="errores()['inicio']">
+              @for (h of conActual(horasInicio(), partes.horaInicio); track h) { <option [value]="h">{{ h }}</option> }
+            </select>
+            @if (!horasInicio().length && partes.fechaInicio) {
+              <div class="msg-error">{{ sinHoras(partes.fechaInicio, true) }}</div>
+            } @else if (errores()['inicio']; as m) { <div class="msg-error">{{ m }}</div> }
+          </div>
+          <div class="campo">
+            <label for="fechaFin">Fecha de fin <span class="req">*</span></label>
+            <input id="fechaFin" name="fechaFin" type="date" [min]="partes.fechaInicio || hoy()" [ngModel]="partes.fechaFin"
+                   (ngModelChange)="cambiarFechaFin($event)" [class.invalido]="errores()['fin']" />
+          </div>
+          <div class="campo">
+            <label for="horaFin">Hora de fin estimada <span class="req">*</span></label>
+            <select id="horaFin" name="horaFin" [ngModel]="partes.horaFin" (ngModelChange)="cambiarHoraFin($event)"
+                    [disabled]="!horasFin().length" [class.invalido]="errores()['fin']">
+              @for (h of conActual(horasFin(), partes.horaFin); track h) { <option [value]="h">{{ h }}</option> }
+            </select>
+            @if (!horasFin().length && partes.fechaFin) {
+              <div class="msg-error">{{ sinHoras(partes.fechaFin, false) }}</div>
+            } @else if (errores()['fin']; as m) { <div class="msg-error">{{ m }}</div> }
+          </div>
+          <div class="campo ancho-2">
+            <label for="tecnico">Técnico <span class="req">*</span></label>
+            <select id="tecnico" name="tecnico" [(ngModel)]="prog.tecnicoId" [class.invalido]="errores()['tecnicoId']">
+              <option [ngValue]="null">Elegir técnico...</option>
+              @for (t of tecnicos(); track t.id) {
+                <option [ngValue]="t.id" [disabled]="!t.libre">
+                  {{ t.nombre }}{{ t.especialidad ? ' · ' + t.especialidad : '' }}{{ t.zona ? ' · ' + t.zona : '' }}{{ t.libre ? '' : ' (ocupado)' }}
+                </option>
+              }
+            </select>
+            @if (errores()['tecnicoId']; as m) {
+              <div class="msg-error">{{ m }}</div>
+            } @else {
+              <div class="ayuda">Los técnicos ocupados en ese horario aparecen deshabilitados.</div>
+            }
+          </div>
+          <div class="campo ancho-4">
+            <label for="direccion">Dirección del servicio <span class="req">*</span></label>
+            <input id="direccion" name="direccion" maxlength="200" placeholder="Calle, número, distrito y referencia"
+                   [(ngModel)]="prog.direccion" [class.invalido]="errores()['direccion']" />
+            @if (errores()['direccion']; as m) { <div class="msg-error">{{ m }}</div> }
+          </div>
+          @if (esReprogramacion()) {
+            <div class="campo ancho-4">
+              <label for="motivo">Motivo de la reprogramación <span class="req">*</span></label>
+              <input id="motivo" name="motivo" maxlength="300" [(ngModel)]="prog.motivo" [class.invalido]="errores()['motivo']" />
+              @if (errores()['motivo']; as m) { <div class="msg-error">{{ m }}</div> }
+            </div>
+          }
+        </div>
+        @if (ocupados().length) {
+          <ul class="ocupados">
+            @for (t of ocupados(); track t.id) { <li><strong>{{ t.nombre }}</strong>: {{ t.cruce }}</li> }
+          </ul>
+        }
+        <button class="btn btn-primario" type="submit" [disabled]="guardando()">
+          {{ d.servicio.estado === 'PENDIENTE' ? 'Asignar y programar' : 'Guardar cambios' }}
+        </button>
+        <p class="ayuda">Acuerda la fecha con el cliente por teléfono. Al guardar, la verá en su cuenta.</p>
+      </form>
+    } @else if (d.servicio.tecnicoNombre) {
+      <section class="tarjeta">
+        <h2>Programación</h2>
+        <div class="datos">
+          <div class="dato"><small>Técnico</small>{{ d.servicio.tecnicoNombre }}</div>
+          <div class="dato"><small>Inicio</small>{{ d.servicio.inicio | fechaHora }}</div>
+          <div class="dato"><small>Fin estimado</small>{{ d.servicio.fin | fechaHora }}</div>
+        </div>
+      </section>
+    }
+
+    <section class="tarjeta">
+      <h2>Informe técnico</h2>
+      <app-informe-vista [informe]="d.informe" [urlFotos]="'/api/intranet/servicios/' + d.servicio.id + '/fotos'"
+                         [esVisita]="d.servicio.tipo === 'VISITA'" />
+    </section>
+
+    <section class="tarjeta">
+      <h2>Equipos retirados <span class="nota">Actas de retiro: el técnico se llevó estos equipos del cliente</span></h2>
+      <app-actas-lista [actas]="d.actas" modo="intranet" />
+    </section>
+  </div>
+
+  <dialog #dlgAnular>
+    <h3>Anular servicio {{ d.servicio.id | codigo:'OS' }}</h3>
+    @if (d.servicio.tipo === 'VISITA') {
+      <p class="ayuda">La cotización volverá a Borrador.</p>
+    }
+    <div class="campo">
+      <label for="motivoAn">Motivo <span class="req">*</span></label>
+      <textarea #txtAnular id="motivoAn" rows="3" maxlength="300" [(ngModel)]="motivoAnulacion"></textarea>
+      @if (errorAnulacion()) { <div class="msg-error">{{ errorAnulacion() }}</div> }
+    </div>
+    <div class="pie">
+      <button class="btn" type="button" (click)="cerrarAnular()">Cancelar</button>
+      <button class="btn btn-peligro" type="button" (click)="anular()">Anular servicio</button>
+    </div>
+  </dialog>
+} @else {
+  <header class="cabecera"><div><h1>Servicio</h1></div></header>
+  <div class="pagina">
+    @if (error()) { <div class="alerta alerta-error">{{ error() }}</div> } @else { <p class="ayuda">Cargando...</p> }
+  </div>
+}

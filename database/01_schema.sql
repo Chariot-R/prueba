@@ -13,7 +13,17 @@ GO
 USE tisolutions;
 GO
 
+/* Sin saltos en los id (S-001, OS-001...): por defecto SQL Server reserva los IDENTITY de
+   1000 en 1000 y, si el servicio se reinicia, salta de 12 a 1002. Con esto los números siguen seguidos. */
+ALTER DATABASE SCOPED CONFIGURATION SET IDENTITY_CACHE = OFF;
+GO
+
 /* ---------- Limpieza (orden inverso a las dependencias) ---------- */
+DROP TABLE IF EXISTS acta_equipo;            -- creadas por 05_portal_cliente.sql
+DROP TABLE IF EXISTS cotizacion_comentario;
+DROP TABLE IF EXISTS informe_foto;      -- creadas por 04_tecnicos_catalogo.sql
+DROP TABLE IF EXISTS informe_material;
+DROP TABLE IF EXISTS informe_tecnico;
 DROP TABLE IF EXISTS registro_acceso;   -- creadas por 03_login.sql
 DROP TABLE IF EXISTS cuenta_cliente;
 DROP TABLE IF EXISTS servicio_tecnico;
@@ -24,7 +34,7 @@ DROP TABLE IF EXISTS producto_precio_historial;
 DROP TABLE IF EXISTS producto;
 DROP TABLE IF EXISTS proveedor;
 DROP TABLE IF EXISTS solicitud;
-DROP TABLE IF EXISTS contacto;
+DROP TABLE IF EXISTS contacto;            -- tabla de una versión anterior (ya no se usa)
 DROP TABLE IF EXISTS cliente;
 DROP TABLE IF EXISTS usuario;
 DROP TABLE IF EXISTS rol;
@@ -63,19 +73,13 @@ CREATE TABLE cliente (
         (tipo_cliente = 'J' AND LEN(documento) = 11))
 );
 
-CREATE TABLE contacto (
-    id          INT IDENTITY(1,1) CONSTRAINT pk_contacto PRIMARY KEY,
-    cliente_id  INT          NOT NULL CONSTRAINT fk_contacto_cliente REFERENCES cliente(id),
-    nombre      VARCHAR(100) NOT NULL,
-    cargo       VARCHAR(60)  NULL,
-    telefono    VARCHAR(15)  NULL
-);
-
 CREATE TABLE solicitud (
     id              INT IDENTITY(1,1) CONSTRAINT pk_solicitud PRIMARY KEY,
     cliente_id      INT          NOT NULL CONSTRAINT fk_solicitud_cliente REFERENCES cliente(id),
-    usuario_id      INT          NULL     CONSTRAINT fk_solicitud_usuario REFERENCES usuario(id),
     canal           VARCHAR(20)  NOT NULL,
+    -- Tipo de servicio que pide el cliente (los 3 de la web de la empresa)
+    categoria       VARCHAR(20)  NOT NULL CONSTRAINT df_solicitud_categoria DEFAULT 'INSTALACION'
+                    CONSTRAINT ck_solicitud_categoria CHECK (categoria IN ('INSTALACION','MANTENIMIENTO','SOPORTE_TECNICO')),
     descripcion     VARCHAR(300) NULL,
     estado          VARCHAR(15)  NOT NULL CONSTRAINT df_solicitud_estado DEFAULT 'NUEVA'
                     CONSTRAINT ck_solicitud_estado CHECK (estado IN ('NUEVA','EN_ATENCION','COTIZADA','ATENDIDA','CERRADA')),
@@ -113,8 +117,7 @@ GO
 
 /* ============================ MAESTRO ============================ */
 
-CREATE SEQUENCE seq_cotizacion AS INT START WITH 1 INCREMENT BY 1;
-GO
+-- El número C-00001, C-00002... lo calcula la aplicación (mayor número usado + 1, con bloqueo).
 
 CREATE TABLE cotizacion (
     id                    INT IDENTITY(1,1) CONSTRAINT pk_cotizacion PRIMARY KEY,
@@ -223,7 +226,7 @@ CREATE TABLE servicio_tecnico (
     fecha_programada      DATETIME2(0) NULL,
     fecha_estimada_fin    DATETIME2(0) NULL,
     estado                VARCHAR(15)  NOT NULL CONSTRAINT df_serv_estado DEFAULT 'PENDIENTE'
-                          CONSTRAINT ck_serv_estado CHECK (estado IN ('PENDIENTE','PROGRAMADO','EN_PROCESO','FINALIZADO','ANULADO')),
+                          CONSTRAINT ck_serv_estado CHECK (estado IN ('PENDIENTE','PROGRAMADO','FINALIZADO','ANULADO')),
     motivo_reprogramacion VARCHAR(300) NULL
 );
 GO

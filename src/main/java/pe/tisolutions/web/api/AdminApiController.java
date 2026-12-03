@@ -3,6 +3,7 @@ package pe.tisolutions.web.api;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import pe.tisolutions.dominio.EstadoCotizacion;
 import pe.tisolutions.dominio.Usuario;
 import pe.tisolutions.dto.AccesoDtos.*;
 import pe.tisolutions.repositorio.*;
@@ -45,7 +46,19 @@ public class AdminApiController {
                 accesos.countByExitoFalseAndFechaAfter(LocalDateTime.now().minusHours(24)),
                 accesos.findTop20ByOrderByFechaDescIdDesc().stream()
                         .map(a -> new AccesoDto(a.getFecha(), a.getTipoCuenta(), a.getEmail(), a.isExito(), a.getMotivo(), a.getIp()))
-                        .toList());
+                        .toList(),
+                porEstado());
+    }
+
+    /** Todos los estados en el orden del ciclo de la cotización (también los que tienen 0). */
+    private List<ConteoEstado> porEstado() {
+        java.util.Map<EstadoCotizacion, Long> conteo = new java.util.EnumMap<>(EstadoCotizacion.class);
+        for (Object[] fila : cotizaciones.contarPorEstado()) {
+            conteo.put((EstadoCotizacion) fila[0], (Long) fila[1]);
+        }
+        return java.util.Arrays.stream(EstadoCotizacion.values())
+                .map(e -> new ConteoEstado(e.name(), e.getEtiqueta(), conteo.getOrDefault(e, 0L)))
+                .toList();
     }
 
     @GetMapping("/roles")

@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 
 /** API de cotizaciones (Ventas y Administrador). Los errores los formatea ManejadorErroresApi. */
 @RestController
@@ -80,6 +81,23 @@ public class CotizacionApiController {
     @PostMapping("/{id}/estado")
     public CotizacionResponse cambiarEstado(@PathVariable Integer id, @Valid @RequestBody CambioEstadoRequest req) {
         return servicio.cambiarEstado(id, req);
+    }
+
+    /** Conversación con el cliente (comentarios, aceptación, rechazo), juntando todas las versiones. */
+    /** Solicitud, versiones, órdenes de servicio, de compra y actas relacionadas con la cotización. */
+    @GetMapping("/{id}/cadena")
+    public CadenaDto cadena(@PathVariable Integer id) {
+        return servicio.cadena(id);
+    }
+
+    @GetMapping("/{id}/comentarios")
+    public List<PortalDtos.ComentarioDto> comentarios(@PathVariable Integer id) {
+        return servicio.conversacion(id);
+    }
+
+    @PostMapping("/{id}/comentarios")
+    public List<PortalDtos.ComentarioDto> comentar(@PathVariable Integer id, @RequestBody PortalDtos.MensajeRequest req) {
+        return servicio.comentarDesdeIntranet(id, req.mensaje());
     }
 
     @PostMapping("/{id}/nueva-version")

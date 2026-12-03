@@ -11,6 +11,7 @@
           · Versión de <a [routerLink]="['/intranet/cotizaciones', c.origenId]">{{ c.codigoOrigen }}</a>
         }
       </div>
+      <app-cadena-documentos [cotizacionId]="c.id" [actual]="c.codigoCompleto" [recargar]="c.filaVersion" />
     </div>
     <div class="acciones">
       <a class="btn" routerLink="/intranet/cotizaciones">Volver</a>
@@ -18,7 +19,7 @@
         <a class="btn" [routerLink]="['/intranet/cotizaciones', c.id, 'editar']">Editar</a>
       }
       @if (c.permiteNuevaVersion) {
-        <button class="btn" type="button" [disabled]="ocupado()" (click)="nuevaVersion()">Nueva versión</button>
+        <button class="btn" type="button" [disabled]="ocupado()" (click)="nuevaVersion()">Corregir y reenviar</button>
       }
       @for (op of c.estadosSiguientes; track op.valor) {
         <button type="button" [class]="claseBoton(op)" [disabled]="ocupado()" (click)="elegirEstado(op)">{{ textoBoton(op) }}</button>
@@ -39,7 +40,13 @@
     @if (aviso()) {
       <div class="alerta alerta-ok" role="status">{{ aviso() }}</div>
     }
-    @if (c.editable) {
+    @if (c.estado === 'REQUIERE_VISITA') {
+      <div class="alerta alerta-aviso">
+        El cliente todavía no ve esta cotización: en su cuenta ve la visita técnica programada.
+        A la espera de la visita técnica. Puedes seguir editando la cotización; cuando el técnico termine, volverá a Borrador
+        con su informe (medidas y materiales). Si ya tienes los datos, también puedes emitirla.
+      </div>
+    } @else if (c.editable) {
       <div class="alerta alerta-info">
         Borrador: puedes editarlo libremente. Al <strong>emitir</strong>, los precios quedan fijos aunque el proveedor los cambie después.
       </div>
@@ -67,6 +74,83 @@
         }
       </div>
     </section>
+
+    @if (comentarios().length || admiteMensajes(c.estado)) {
+      <section class="tarjeta no-imprimir">
+        <h2><span>Conversación con el cliente</span><span class="nota">El cliente la ve en su cuenta</span></h2>
+        @for (m of comentarios(); track $index) {
+          <div class="mensaje" [class.mensaje-cliente]="m.autorTipo === 'CLIENTE'">
+            <div class="mensaje-cabecera">
+              <strong>{{ m.autorTipo === 'CLIENTE' ? m.autor + ' (cliente)' : m.autor }}</strong>
+              <span>{{ m.fecha | fechaHora }} · {{ m.cotizacion }}</span>
+              @if (m.accion) { <span [class]="m.accion | claseEstado">{{ textoAccion(m.accion) }}</span> }
+            </div>
+            <p>{{ m.mensaje }}</p>
+          </div>
+        } @empty {
+          <p class="ayuda">El cliente aún no ha escrito. Cuando acepte, rechace o pida cambios desde su cuenta, aparecerá aquí.</p>
+        }
+        @if (admiteMensajes(c.estado)) {
+          <div class="campo nuevo-mensaje">
+            <label for="txtMensaje">Responder al cliente</label>
+            <textarea id="txtMensaje" rows="2" maxlength="500" [(ngModel)]="mensaje" [class.invalido]="errorMensaje()"
+                      placeholder="Ejemplo: Le enviamos la versión 2 con las 2 cámaras adicionales."></textarea>
+            @if (errorMensaje()) { <div class="msg-error">{{ errorMensaje() }}</div> }
+            <div class="fila-enviar">
+              <span class="ayuda">Si el cliente pide cambios de precio o cantidades, usa <strong>Corregir y reenviar</strong>.</span>
+              <button class="btn" type="button" [disabled]="ocupado()" (click)="enviarMensaje()">Enviar al cliente</button>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    @if (servicios().length) {
+      <section class="tarjeta">
+        <h2>Servicios técnicos</h2>
+        <div class="tabla-envoltura">
+          <table>
+            <thead><tr><th>N.°</th><th>Tipo</th><th>Técnico</th><th>Fecha</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+              @for (s of servicios(); track s.id) {
+                <tr>
+                  <td>{{ s.id | codigo:'OS' }}</td>
+                  <td><span [class]="'tipo tipo-' + s.tipo">{{ s.tipoEtiqueta }}</span></td>
+                  <td>{{ s.tecnicoNombre ?? 'Sin asignar' }}</td>
+                  <td>{{ s.inicio ? (s.inicio | fechaHora) : '—' }}</td>
+                  <td><span [class]="'estado estado-serv-' + s.estado.toLowerCase()">{{ s.estadoEtiqueta }}</span>
+</td>
+                  <td><a class="btn btn-chico" [class.btn-primario]="s.estado === 'PENDIENTE'" [routerLink]="['/intranet/servicios', s.id]">
+                    {{ s.estado === 'PENDIENTE' ? 'Asignar técnico' : (s.estado === 'FINALIZADO' ? 'Ver informe' : 'Ver') }}</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @if (compras().length) {
+      <section class=tarjeta>
+        <h2>Órdenes de compra al proveedor <span class=nota>Se generaron al aceptar la cotización</span></h2>
+        <div class=tabla-envoltura>
+          <table>
+            <thead><tr><th>Orden</th><th>Proveedor</th><th>Estado</th><th class="num">Total</th><th></th></tr></thead>
+            <tbody>
+              @for (o of compras(); track o.id) {
+                <tr>
+                  <td>{{ o.codigo }}</td>
+                  <td>{{ o.proveedor }}</td>
+                  <td><span [class]="'estado oc-' + o.estado">{{ o.estadoEtiqueta }}</span></td>
+                  <td class="num">{{ o.total | soles }}</td>
+                  <td><a class="btn btn-chico" [routerLink]="['/intranet/compras', o.id]">Ver</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
 
     <section class="tarjeta">
       <h2><span>Detalle</span><span class="nota">Precios con IGV incluido</span></h2>
@@ -113,11 +197,17 @@
   </div>
 
   <dialog #dlgMotivo>
-    <h3>Marcar como "{{ pendiente()?.etiqueta }}"</h3>
+    <h3>{{ pendiente()?.valor === 'REQUIERE_VISITA' ? 'Solicitar visita técnica'
+      : pendiente()?.valor === 'ANULADA' && c.estado === 'BORRADOR' ? 'Cerrar sin cobrar'
+      : 'Marcar como "' + pendiente()?.etiqueta + '"' }}</h3>
     <div class="campo">
-      <label for="txtMotivo">Motivo <span class="req">*</span></label>
-      <textarea id="txtMotivo" rows="3" maxlength="300" [(ngModel)]="motivo" [class.invalido]="errorMotivo()"></textarea>
+      <label for="txtMotivo">{{ pendiente()?.valor === 'REQUIERE_VISITA' ? '¿Qué debe revisar o medir el técnico?' : 'Motivo' }} <span class="req">*</span></label>
+      <textarea #txtMotivo id="txtMotivo" rows="3" maxlength="300" [(ngModel)]="motivo" [class.invalido]="errorMotivo()"></textarea>
       @if (errorMotivo()) { <div class="msg-error">{{ errorMotivo() }}</div> }
+      @if (pendiente()?.valor === 'ANULADA' && c.estado === 'BORRADOR') {
+        <p class="ayuda">Úsalo para cerrar la solicitud sin cobrar, por ejemplo cuando la falla la cubre la garantía.
+          El cliente verá este motivo en el seguimiento de su solicitud.</p>
+      }
     </div>
     <div class="pie">
       <button class="btn" type="button" (click)="cerrarMotivo()">Cancelar</button>

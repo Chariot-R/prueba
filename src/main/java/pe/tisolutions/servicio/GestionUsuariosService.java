@@ -23,11 +23,14 @@ public class GestionUsuariosService {
     private final UsuarioRepository usuarios;
     private final RolRepository roles;
     private final PasswordEncoder encoder;
+    private final TecnicoService tecnicos;
 
-    public GestionUsuariosService(UsuarioRepository usuarios, RolRepository roles, PasswordEncoder encoder) {
+    public GestionUsuariosService(UsuarioRepository usuarios, RolRepository roles, PasswordEncoder encoder,
+                                  TecnicoService tecnicos) {
         this.usuarios = usuarios;
         this.roles = roles;
         this.encoder = encoder;
+        this.tecnicos = tecnicos;
     }
 
     /** Crea la cuenta y devuelve la contraseña temporal (se muestra UNA sola vez al administrador). */
@@ -41,7 +44,8 @@ public class GestionUsuariosService {
         Rol rol = roles.findById(rolId == null ? -1 : rolId)
                 .orElseThrow(() -> new ReglaNegocioException("Elige un rol."));
         String temporal = PoliticaPassword.generarTemporal();
-        usuarios.save(new Usuario(rol, n, e, encoder.encode(temporal)));
+        Usuario nuevo = usuarios.save(new Usuario(rol, n, e, encoder.encode(temporal)));
+        tecnicos.registrarDesdeCuenta(nuevo);   // si es Técnico, ya aparece para asignarle servicios
         return temporal;
     }
 
@@ -58,6 +62,7 @@ public class GestionUsuariosService {
         }
         u.setNombre(n);
         u.setRol(rol);
+        tecnicos.registrarDesdeCuenta(u);
     }
 
     /** Pone una contraseña temporal nueva y quita el bloqueo por intentos. Devuelve la temporal. */

@@ -11,7 +11,7 @@
 
 <main class="pagina-cliente">
   <h1 style="font-size:22px">Hola, {{ sesion.cliente()?.nombre }}</h1>
-  <p style="color:var(--suave); margin:4px 0 20px">Solicita servicios y revisa tus cotizaciones.</p>
+  <p class="sub-cliente">Solicita servicios, responde tus cotizaciones y sigue el avance de cada trabajo.</p>
 
   @if (aviso()) {
     <div class="alerta alerta-ok" role="status">{{ aviso() }}</div>
@@ -21,6 +21,12 @@
   }
 
   @if (datos(); as d) {
+    @if (pendientes(d) > 0) {
+      <div class="alerta alerta-aviso" role="status">
+        Tienes {{ pendientes(d) === 1 ? 'una cotización' : pendientes(d) + ' cotizaciones' }} esperando tu respuesta.
+        Ábrela con "Ver y responder" para aceptarla, rechazarla o enviarnos tus comentarios.
+      </div>
+    }
     <div class="rejilla-cliente">
       <section class="tarjeta">
         <h2>Mis datos</h2>
@@ -44,6 +50,18 @@
         <h2>Solicitar un servicio</h2>
         <form (ngSubmit)="solicitar()">
           <div class="campo">
+            <span class="etiqueta">Tipo de servicio <span class="req">*</span></span>
+            <div class="opciones-dias" role="radiogroup" aria-label="Tipo de servicio">
+              @for (c of categorias; track c.codigo) {
+                <label class="opcion" [class.marcada]="categoria() === c.codigo">
+                  <input type="radio" name="categoria" [value]="c.codigo" [(ngModel)]="categoria" />
+                  {{ c.nombre }}
+                </label>
+              }
+            </div>
+            @if (ayudaCategoria()) { <div class="ayuda">{{ ayudaCategoria() }}</div> }
+          </div>
+          <div class="campo">
             <label for="descripcion">¿Qué necesitas?</label>
             <textarea id="descripcion" name="descripcion" rows="3" maxlength="300"
                       placeholder="Ejemplo: instalación de 4 cámaras de seguridad en mi local de Miraflores."
@@ -61,17 +79,23 @@
       <h2>Mis solicitudes</h2>
       <div class="tabla-envoltura">
         <table>
-          <thead><tr><th>N.°</th><th>Fecha</th><th>Descripción</th><th>Estado</th></tr></thead>
+          <thead><tr><th>N.°</th><th>Fecha</th><th>Servicio</th><th>Descripción</th><th>En qué va</th><th></th></tr></thead>
           <tbody>
             @for (s of d.solicitudes; track s.id) {
-              <tr>
-                <td>S-{{ s.id }}</td>
+              <tr class="clic" [class.fila-pendiente]="s.requiereRespuesta" [routerLink]="['/mi-cuenta/solicitudes', s.id]">
+                <td class="sin-salto">{{ s.codigo }}</td>
                 <td>{{ s.fecha | fecha }}</td>
+                <td class="sin-salto">{{ s.categoria }}</td>
                 <td>{{ s.descripcion }}</td>
-                <td><span class="estado">{{ textoEstadoSolicitud(s.estado) }}</span></td>
+                <td><span [class]="claseEtapa(s.etapa)">{{ s.etapa }}</span></td>
+                <td class="num">
+                  <a class="btn btn-chico" [class.btn-primario]="s.requiereRespuesta" [routerLink]="['/mi-cuenta/solicitudes', s.id]">
+                    {{ s.requiereRespuesta ? 'Ver y responder' : 'Ver seguimiento' }}
+                  </a>
+                </td>
               </tr>
             } @empty {
-              <tr><td colspan="4" class="vacio">Aún no tienes solicitudes.</td></tr>
+              <tr><td colspan="6" class="vacio">Aún no tienes solicitudes.</td></tr>
             }
           </tbody>
         </table>
@@ -82,18 +106,24 @@
       <h2>Mis cotizaciones</h2>
       <div class="tabla-envoltura">
         <table>
-          <thead><tr><th>Código</th><th>Fecha</th><th>Válida hasta</th><th class="num">Total</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Código</th><th>Solicitud</th><th>Fecha</th><th>Válida hasta</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead>
           <tbody>
-            @for (c of d.cotizaciones; track c.codigo) {
-              <tr>
-                <td>{{ c.codigo }}</td>
+            @for (c of d.cotizaciones; track c.id) {
+              <tr class="clic" [class.fila-pendiente]="c.requiereRespuesta" [routerLink]="['/mi-cuenta/cotizaciones', c.id]">
+                <td class="sin-salto">{{ c.codigo }}</td>
+                <td class="sin-salto">{{ c.solicitudId | codigo:'S' }}</td>
                 <td>{{ c.fecha | fecha }}</td>
                 <td>{{ c.vence | fecha }}</td>
                 <td class="num">{{ c.total | soles }}</td>
                 <td><span [class]="c.estado | claseEstado">{{ c.estadoEtiqueta }}</span></td>
+                <td class="num">
+                  <a class="btn btn-chico" [class.btn-primario]="c.requiereRespuesta" [routerLink]="['/mi-cuenta/cotizaciones', c.id]">
+                    {{ c.requiereRespuesta ? 'Ver y responder' : 'Ver detalle' }}
+                  </a>
+                </td>
               </tr>
             } @empty {
-              <tr><td colspan="5" class="vacio">Aún no tienes cotizaciones.</td></tr>
+              <tr><td colspan="7" class="vacio">Aún no tienes cotizaciones.</td></tr>
             }
           </tbody>
         </table>

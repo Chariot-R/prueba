@@ -40,7 +40,13 @@ public interface CotizacionRepository extends JpaRepository<Cotizacion, Integer>
                             @Param("incluirCerradas") boolean incluirCerradas,
                             Pageable pageable);
 
-    @Query(value = "SELECT NEXT VALUE FOR seq_cotizacion", nativeQuery = true)
+    /**
+     * Siguiente número de cotización = el mayor usado + 1 (C-00012 -> 13), así la numeración no tiene saltos.
+     * UPDLOCK + HOLDLOCK bloquean la lectura hasta terminar la transacción: si dos vendedores crean una
+     * cotización al mismo tiempo, el segundo espera y obtiene el número siguiente (nunca el mismo).
+     */
+    @Query(value = "SELECT ISNULL(MAX(CAST(SUBSTRING(codigo, 3, 10) AS INT)), 0) + 1 "
+            + "FROM cotizacion WITH (UPDLOCK, HOLDLOCK)", nativeQuery = true)
     Integer siguienteNumero();
 
     @Query("select max(c.numeroVersion) from Cotizacion c where c.codigo = :codigo")
@@ -50,4 +56,14 @@ public interface CotizacionRepository extends JpaRepository<Cotizacion, Integer>
 
     /** Cotizaciones que el cliente puede ver (las ya enviadas; nunca borradores). */
     List<Cotizacion> findByClienteIdAndEstadoInOrderByFechaDesc(Integer clienteId, java.util.Collection<EstadoCotizacion> estados);
+
+    /** Todas las cotizaciones (cualquier estado) de una solicitud, de la más antigua a la más nueva. */
+    List<Cotizacion> findBySolicitudIdOrderByFechaAscIdAsc(Integer solicitudId);
+
+    /** Cantidad de cotizaciones por estado: filas [estado, cantidad]. */
+    @Query("select c.estado, count(c) from Cotizacion c group by c.estado")
+    List<Object[]> contarPorEstado();
+
+    /** Todas las versiones de una cotización (mismo código). */
+    List<Cotizacion> findByCodigoOrderByNumeroVersionAsc(String codigo);
 }
