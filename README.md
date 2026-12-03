@@ -18,18 +18,46 @@ de TI Solutions (telecomunicaciones y seguridad electrónica).
 
 ## Requisitos
 
-| Herramienta | Versión | Notas |
-|---|---|---|
-| JDK | 17 | Por ejemplo Eclipse Temurin 17 |
-| Maven | 3.9+ | Debe estar en el `PATH` (`mvn -v`) |
-| SQL Server | 2019 o superior | **TCP/IP activo en el puerto 1433** y **autenticación mixta** |
-| SSMS | cualquiera | Para ejecutar los scripts y crear el usuario |
-| Node.js | 22 o superior | Para el frontend Angular |
+Instale esto antes de empezar (todo es gratuito):
 
-## Cómo ejecutarlo
+| Herramienta | Versión | Cómo comprobarlo | Notas |
+|---|---|---|---|
+| JDK | 17 | `java -version` | Por ejemplo Eclipse Temurin 17 |
+| Maven | 3.9+ | `mvn -v` | Debe estar en el `PATH` |
+| Node.js | 22 o superior | `node -v` | Para el frontend Angular |
+| Git | cualquiera | `git --version` | Solo si lo descarga desde GitHub |
+| SQL Server | 2019 o superior | | La edición *Developer* o *Express* sirve |
+| SSMS | cualquiera | | SQL Server Management Studio, para ejecutar los scripts |
 
-### 1. Crear la base de datos
-En SQL Server Management Studio (con *Windows Authentication*) abra y ejecute, **en este orden**, los scripts de `database/`:
+## Cómo ejecutarlo (paso a paso)
+
+Hay dos formas de tener el proyecto:
+
+| Forma | Qué trae |
+|---|---|
+| **ZIP de entrega** | Código + scripts 01 a 05 + `06_datos_demo.sql` (datos de demostración) + `database/fotos-demo/` |
+| **GitHub** | Código + scripts 01 a 05. **No** trae los datos de demostración ni sus fotos: se empieza con la base vacía y se entra con un administrador propio (paso 3) |
+
+### 0. Descargar el proyecto
+- **ZIP:** descomprímalo y entre a la carpeta `tisolutions` (la que tiene `pom.xml`).
+- **GitHub:** en una terminal:
+  ```
+  git clone -b tecnicos-catalogo https://github.com/Chariot-R/prueba.git tisolutions
+  cd tisolutions
+  ```
+
+### 1. Preparar SQL Server (una sola vez)
+1. **Activar TCP/IP:** abra *SQL Server Configuration Manager* → *SQL Server Network Configuration* →
+   *Protocols for MSSQLSERVER* → clic derecho en **TCP/IP** → **Enable**. En *Properties → IP Addresses → IPAll*
+   ponga **TCP Port = 1433**.
+2. **Autenticación mixta:** en SSMS conéctese con *Windows Authentication*, clic derecho en el servidor →
+   *Properties* → *Security* → marque **SQL Server and Windows Authentication mode**.
+3. **Reinicie el servicio:** en *SQL Server Configuration Manager* → *SQL Server Services* → clic derecho en
+   **SQL Server (MSSQLSERVER)** → **Restart**.
+
+### 2. Crear la base de datos
+En SSMS (con *Windows Authentication*) abra con *File → Open* y ejecute con **Execute (F5)**, **en este orden**,
+los scripts de la carpeta `database/`:
 
 | Script | Qué hace |
 |---|---|
@@ -38,13 +66,14 @@ En SQL Server Management Studio (con *Windows Authentication*) abra y ejecute, *
 | `03_login.sql` | Cuentas de clientes, seguridad del personal y bitácora de accesos |
 | `04_tecnicos_catalogo.sql` | Servicios técnicos, informes con fotos y catálogo de productos |
 | `05_portal_cliente.sql` | Conversación cliente-Ventas, actas de retiro de equipo, órdenes de compra con series y avisos al personal |
-| `06_datos_demo.sql` | **Datos de demostración** (7 clientes con solicitudes, cotizaciones en todos los estados, visitas, instalaciones, compras y una garantía). Viene en el ZIP de entrega |
+| `06_datos_demo.sql` | **Solo en el ZIP.** Datos de demostración (7 clientes con solicitudes, cotizaciones en todos los estados, visitas, instalaciones, compras y una garantía) |
 
-> Si ejecuta `06_datos_demo.sql`, reemplaza los datos de ejemplo de 02 y 04 por los de la demo.
+> `06_datos_demo.sql` reemplaza los datos de ejemplo de 02 y 04 por los de la demo.
 > **No vuelva a ejecutar `01` ni `04` sobre una base con datos**: recrean tablas y se pierde la información.
+> `05` sí se puede volver a ejecutar: actualiza una base creada con una versión anterior.
 
-### 2. Crear el usuario de la aplicación
-La app se conecta con un usuario de SQL Server. En SSMS abra **New Query**, cambie la contraseña y ejecute:
+### 3. Crear el usuario de la base y configurar las variables de entorno
+La app se conecta con un usuario de SQL Server. En SSMS abra **New Query**, **cambie la contraseña** por una suya y ejecute:
 
 ```sql
 CREATE LOGIN app_tisolutions WITH PASSWORD = 'CambieEstaClave123!', CHECK_POLICY = ON, CHECK_EXPIRATION = OFF;
@@ -57,20 +86,30 @@ ALTER ROLE db_datawriter ADD MEMBER app_tisolutions;
 GO
 ```
 
-### 3. Indicar el usuario y la contraseña a la app
-Con variables de entorno (la contraseña **nunca** se escribe en el código). En PowerShell, una sola vez:
+Las contraseñas **nunca** se escriben en el código: se pasan con variables de entorno. En PowerShell, una sola vez
+(use la misma contraseña que puso arriba):
 
 ```
 setx DB_USER "app_tisolutions"
 setx DB_PASSWORD "CambieEstaClave123!"
 ```
 
-Cierre y vuelva a abrir la terminal o el IDE para que las tome.
+**Si lo descargó de GitHub** (sin `06_datos_demo.sql`), defina también el primer administrador. Use el correo
+`admin@tisolutions.pe` (ya existe en la base, sin contraseña) y una contraseña de al menos 10 caracteres:
 
-### 4. Fotos de los informes de la demo
-Copie el contenido de `database/fotos-demo/` (incluida en el ZIP de entrega) a la carpeta
-`C:\Users\<su usuario>\tisolutions-archivos\` (créela si no existe). Ahí guarda el sistema las fotos de los informes
-técnicos. Se puede cambiar con la variable de entorno `ARCHIVOS_RUTA`.
+```
+setx ADMIN_EMAIL "admin@tisolutions.pe"
+setx ADMIN_PASSWORD "UnaClaveTemporal2026"
+```
+
+Al arrancar, la app le asigna esa contraseña como **temporal**: la primera vez que entre le pedirá cambiarla.
+
+**Cierre y vuelva a abrir la terminal o el IDE** para que tome las variables.
+
+### 4. Fotos de los informes de la demo (solo ZIP)
+Copie el contenido de `database/fotos-demo/` a la carpeta `C:\Users\<su usuario>\tisolutions-archivos\`
+(créela si no existe). Ahí guarda el sistema las fotos de los informes técnicos. Se puede cambiar con la variable
+de entorno `ARCHIVOS_RUTA`. Si lo descargó de GitHub, la carpeta se crea sola al subir la primera foto.
 
 ### 5. Ejecutar (dos terminales)
 
@@ -78,7 +117,7 @@ técnicos. Se puede cambiar con la variable de entorno `ARCHIVOS_RUTA`.
 ```
 mvn spring-boot:run
 ```
-Espere el mensaje `Started TiSolutionsApplication`.
+La primera vez tarda unos minutos porque descarga las dependencias. Espere el mensaje `Started TiSolutionsApplication`.
 
 **Terminal 2, frontend** (dentro de `tisolutions/frontend`). La primera vez instale las dependencias:
 ```
@@ -94,7 +133,15 @@ Abra **http://localhost:4200**.
 | Clientes (persona natural o empresa) | http://localhost:4200/login (y **Registrarse**) |
 | Personal (Administrador, Ventas, Técnico) | http://localhost:4200/intranet/login |
 
-### 6. Versión final (un solo servidor)
+Para detenerlo, pulse `Ctrl + C` en cada terminal.
+
+### 6. Primeros pasos si empezó sin datos de demostración (GitHub)
+1. Entre a http://localhost:4200/intranet/login con `admin@tisolutions.pe` y la contraseña de `ADMIN_PASSWORD`, y cámbiela.
+2. En **Usuarios** cree al personal (rol Ventas o Técnico; cada uno recibe una clave temporal). Los técnicos aparecen solos en **Técnicos**, donde se completa su especialidad y zona.
+3. Revise o cargue productos y proveedores en **Catálogo**.
+4. Abra http://localhost:4200/login, pulse **Registrarse** y cree un cliente de prueba para enviar una solicitud.
+
+### 7. Versión final (un solo servidor)
 ```
 cd frontend
 npm.cmd run build
@@ -102,15 +149,16 @@ cd ..
 mvn package
 java -jar target/tisolutions-cotizaciones-1.0.0.jar
 ```
-Maven copia el Angular compilado dentro del `.jar` y todo queda en **http://localhost:8080**.
+Maven copia el Angular compilado dentro del `.jar` y todo queda en **http://localhost:8080** (sin la terminal del frontend).
 
 ### Pruebas automáticas
 ```
 mvn test
 ```
-24 pruebas unitarias (JUnit 5): estados de la cotización y del acta, cálculos, contraseñas, DNI/RUC, horario de atención y respuesta del cliente.
+27 pruebas unitarias (JUnit 5): estados de la cotización y del acta, cálculos, contraseñas, DNI/RUC, horario de atención,
+respuesta del cliente y que el técnico solo finalice desde el día programado. No necesitan la base de datos.
 
-## Cuentas de prueba (con `06_datos_demo.sql`)
+## Cuentas de prueba (solo con `06_datos_demo.sql` del ZIP)
 
 **Personal** — entran por `/intranet/login`:
 
